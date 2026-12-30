@@ -11,6 +11,7 @@ Pour l'installer sur une tablette Android : ouvrir l'adresse dans Chrome, puis m
 - Deux plateaux (72 grandes tuiles, ou la « Tortue » classique de 144 tuiles) et trois niveaux chacun.
 - Toutes les donnes ont une solution. Pour régler le niveau, le jeu joue chaque donne 40 fois au hasard et ne garde que celles qui se gagnent souvent (facile), une fois sur deux (moyen) ou rarement (difficile).
 - Séries : retirer à la suite des paires de la même famille (bambous, cercles, vents…) multiplie les points. Record gardé pour chaque niveau.
+- Tableau des cinq meilleurs scores de chaque plateau, avec le nom du joueur, gardé sur l'appareil.
 - Aide et retour en arrière sans limite ; mélange proposé quand il ne reste plus de paire.
 - Partie enregistrée dans le navigateur seulement. Rien n'est envoyé sur Internet.
 
@@ -21,6 +22,6 @@ Pour l'installer sur une tablette Android : ouvrir l'adresse dans Chrome, puis m
 Tests (Node ; le second demande aussi Playwright et Chrome) :
 
     node --test tests/moteur.test.mjs
-    node --test tests/navigateur.test.mjs
+    node --test --test-force-exit tests/navigateur.test.mjs
 
 Les tuiles ont été dessinées pour ce jeu. Seuls les caractères chinois viennent de la police [Noto Sans CJK](https://github.com/notofonts/noto-cjk) (licence SIL Open Font License 1.1).

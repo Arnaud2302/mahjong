@@ -101,6 +101,7 @@ svg.image { width: 100%; height: 100%; display: block; overflow: visible; pointe
 #message { font-size: 26px; line-height: 1.25; font-weight: 600; }
 .score { text-align: center; font-size: 21px; line-height: 1.3; color: var(--toile); }
 #points { color: #fff; white-space: nowrap; } #points b { font-size: 34px; line-height: 1.2; }
+#temps { color: #fff; font-variant-numeric: tabular-nums; }
 #serie { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 12px 8px; border-radius: 14px; background: #0a2a21; }
 #serie.vide { visibility: hidden; }
 #serie-image { flex: none; width: 60px; height: 73px; }
@@ -137,7 +138,7 @@ dialog :focus-visible { outline-color: #f08a00; }
 .cote { grid-template-columns: 1fr 1fr; }
 .exemple { margin-bottom: 14px; }
 .exemple .pas { width: 34px; height: 34px; margin-left: 8px; fill: none; stroke: #0b8f50; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
-#d-menu, #d-regles, #d-familles, #d-nouvelle, #d-accueil.debut { width: min(860px, calc(100vw - 40px)); }
+#d-menu, #d-regles, #d-familles, #d-scores, #d-nouvelle, #d-accueil.debut { width: min(860px, calc(100vw - 40px)); }
 .deux { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
 .deux .choix { margin-top: 0; align-content: start; }
 .option { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 72px; padding: 8px 0; background: none; color: inherit; text-align: left; line-height: 1.2; }
@@ -145,6 +146,22 @@ dialog :focus-visible { outline-color: #f08a00; }
 .option b { flex: none; min-width: 78px; padding: 8px 12px; border-radius: 10px; text-align: center; background: #fff; box-shadow: 0 0 0 2px #6f6a5c; color: #4a4639; }
 .option[aria-checked="true"] b { background: #0b7a45; box-shadow: none; color: #fff; }
 .note { font-size: 22px; margin-top: 12px; }
+#form-nom label { display: block; font-size: 22px; margin-bottom: 6px; }
+#nom {
+  width: 100%; min-height: 64px; margin-bottom: 14px; padding: 6px 16px; font: inherit; font-size: 28px; font-weight: 600;
+  color: var(--encre); background: #fff; border: 3px solid var(--jade); border-radius: 12px; -webkit-user-select: text; user-select: text; touch-action: auto;
+}
+#d-victoire .principal { grid-column: 1 / -1; }
+#d-victoire.saisie { margin-top: 12px; }
+.tableaux { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; }
+.tableaux ol { margin: 0; padding: 0; list-style: none; counter-reset: rang; }
+.tableaux li { counter-increment: rang; display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 8px; line-height: 1.15; }
+.tableaux li::before { content: counter(rang); font-weight: 700; color: var(--jade); }
+.tableaux li + li { border-top: 2px solid var(--os-ombre); }
+.tableaux li.nouveau { background: #ffe9a8; border-radius: 8px; }
+.tableaux span { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tableaux small { display: block; font-size: 19px; font-weight: 500; }
+.tableaux b { font-variant-numeric: tabular-nums; }
 #points-victoire { font-size: 40px; font-weight: 700; line-height: 1.2; margin-bottom: 8px; }
 
 /* ---------- Tablette debout : le panneau passe en bas ---------- */
@@ -160,23 +177,25 @@ dialog :focus-visible { outline-color: #f08a00; }
 }
 /* Chrome avec ses barres */
 @media (min-aspect-ratio: 1/1) and (max-height: 730px) {
-  .panneau { gap: 13px; padding: 10px 16px 16px; } .commandes { gap: 14px; }
-  .commandes .bouton { min-height: 70px; } #b-menu { min-height: 52px; }
-  #message { font-size: 23px; } .score { font-size: 19px; } #points b { font-size: 30px; } #serie { padding: 7px 8px; } #serie-image { width: 47px; height: 57px; } #serie b { font-size: 36px; }
+  .panneau { gap: 10px; padding: 8px 16px 14px; } .commandes { gap: 13px; }
+  .commandes .bouton { min-height: 64px; } #b-menu { min-height: 52px; }
+  #message { font-size: 23px; } .score { font-size: 19px; line-height: 1.2; } #points b { font-size: 30px; } #serie { padding: 7px 8px; } #serie-image { width: 47px; height: 57px; } #serie b { font-size: 36px; }
   .niveaux { margin-top: 12px; } .niveaux > div { gap: 14px; } dialog { padding: 22px 32px 26px; }
+  .deux .choix { gap: 14px; } .deux .bouton { min-height: 70px; } .tableaux li { padding: 5px 8px; }
   .regles { gap: 12px 36px; } .regles .image, .familles .image { width: 65px; height: 79px; } .exemple { margin-bottom: 10px; }
 }
 /* Écran bas : zoom de Chrome augmenté, ou petite tablette */
 @media (min-aspect-ratio: 1/1) and (max-height: 600px) {
-  body { grid-template-columns: minmax(0, 1fr) 190px; font-size: 20px; }
-  .panneau { gap: 9px; padding: 8px 12px 12px; } .commandes { gap: 12px; }
-  .commandes .bouton { min-height: 60px; padding: 6px 10px; gap: 8px; } .bouton svg { width: 28px; height: 28px; } #b-menu { min-height: 48px; }
+  body { grid-template-columns: minmax(0, 1fr) 196px; font-size: 20px; }
+  .panneau { gap: 8px; padding: 6px 12px 11px; } .commandes { gap: 11px; }
+  .commandes .bouton { min-height: 56px; padding: 6px 10px; gap: 8px; } .bouton svg { width: 28px; height: 28px; } #b-menu { min-height: 48px; }
   #message { font-size: 19px; line-height: 1.2; } .score { line-height: 1.2; } #points b { font-size: 24px; } #serie { padding: 4px 6px; gap: 10px; } #serie-image { width: 36px; height: 44px; } #serie b { font-size: 26px; } #serie span { font-size: 19px; }
   dialog { padding: 18px 26px 24px; font-size: 21px; } dialog h2 { font-size: 28px; } dialog .bouton { min-height: 60px; } .choix { gap: 14px; margin-top: 14px; } .option { min-height: 60px; }
+  .deux .choix { gap: 12px; } .deux .bouton { min-height: 58px; } #nom { min-height: 54px; font-size: 25px; margin-bottom: 8px; } #form-nom label { font-size: 20px; margin-bottom: 4px; } #points-victoire { font-size: 32px; margin-bottom: 4px; } .tableaux li { padding: 3px 8px; }
   .niveaux { gap: 20px; margin-top: 8px; } .niveaux > div { gap: 11px; } .niveaux h3 { font-size: 21px; } dialog h2 { margin-bottom: 6px; } .niveaux small, dialog .bouton small { font-size: 17px; } .regles { gap: 10px 28px; } .exemple { margin-bottom: 4px; } .regles .image, .familles .image { width: 57px; height: 70px; } .familles { grid-template-columns: repeat(7, 1fr); gap: 6px; font-size: 19px; }
 }
 @media (max-width: 620px) {
-  .regles, .deux { grid-template-columns: 1fr; gap: 8px; }
+  .regles, .deux, .tableaux { grid-template-columns: 1fr; gap: 8px; }
   .commandes .bouton { flex-direction: column; gap: 4px; font-size: 18px; padding: 8px 4px; }
   #possibles { display: none; } #message { font-size: 21px; } .panneau { gap: 10px; padding: 10px; } #points b { font-size: 26px; }
 }
@@ -195,6 +214,7 @@ dialog :focus-visible { outline-color: #f08a00; }
 <div class="panneau" role="group" aria-label="Commandes">
   <div class="score">
     <p id="points"></p>
+    <p id="temps" hidden></p>
     <p id="compte"></p>
     <p id="possibles"></p>
   </div>
@@ -244,11 +264,22 @@ dialog :focus-visible { outline-color: #f08a00; }
 <dialog id="d-victoire" aria-labelledby="t-victoire">
   <h2 id="t-victoire">Bravo, vous avez gagné !</h2>
   <p id="points-victoire"></p>
+  <form id="form-nom">
+    <label for="nom">Votre nom pour le tableau des scores</label>
+    <input id="nom" type="text" maxlength="16" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
+  </form>
   <p id="texte-victoire"></p>
-  <div class="choix">
-    <button class="bouton principal" data-action="rejouer">Jouer encore</button>
+  <div class="choix cote">
+    <button class="bouton principal" data-action="rejouer" autofocus>Jouer encore</button>
+    <button class="bouton" data-action="scores">Voir les scores</button>
     <button class="bouton" data-action="choisir">Changer de niveau</button>
   </div>
+</dialog>
+
+<dialog id="d-scores" aria-labelledby="t-scores">
+  <h2 id="t-scores">Tableau des scores</h2>
+  <div class="tableaux" id="tableaux"></div>
+  <div class="choix"><button class="bouton principal" data-action="quitterScores">Retour</button></div>
 </dialog>
 
 <dialog id="d-regles" aria-labelledby="t-regles">
@@ -277,6 +308,7 @@ dialog :focus-visible { outline-color: #f08a00; }
   <div class="deux">
     <div class="choix">
       <button class="bouton principal" data-action="fermer">Retour au jeu</button>
+      <button class="bouton" data-action="scores">Tableau des scores</button>
       <button class="bouton" data-action="regles">Voir la règle du jeu</button>
       <button class="bouton" data-action="melanger" id="b-melanger">Mélanger les tuiles</button>
       <button class="bouton" data-action="recommencer" id="b-recommencer">Recommencer cette partie</button>
@@ -766,6 +798,53 @@ dialog :focus-visible { outline-color: #f08a00; }
   $('familles').innerHTML = Object.entries(FAMILLES).map(([c, [n, face]]) => `<div>${T.image(face)}<b>${n}</b>${Mahjong.POINTS[c]} points</div>`).join('');
   const nombre = (n) => n.toLocaleString('fr-FR');
 
+  /* ---------- Tableau des scores : les cinq meilleurs de chaque plateau, gardés sur cet appareil ----------
+     Une victoire s'inscrit d'elle-même au nom par défaut ; le nom peut ensuite être changé. */
+  const NOM_PAR_DEFAUT = 'Eve-line', RANGS = 5;
+  const trier = (l) => l.sort((a, b) => b.points - a.points);
+  // Au premier lancement, reprend les records déjà obtenus.
+  const anciens = (nom) => trier(Object.entries(stats.records).filter(([c]) => c.startsWith(nom + '-'))
+    .map(([c, points]) => ({ nom: NOM_PAR_DEFAUT, points, niveau: c.split('-')[1] })));
+  const scores = memoire.lire('scores', null) || { grand: anciens('grand'), petit: anciens('petit') };
+  let monScore = null;   // ligne de la partie qui vient d'être gagnée, si elle est au tableau
+  function inscrire(points) {
+    const l = scores[p.plateau], ligne = { nom: NOM_PAR_DEFAUT, points, niveau: p.niveau, date: Date.now() };
+    l.push(ligne);
+    trier(l).splice(RANGS);
+    monScore = l.includes(ligne) ? ligne : null;
+    memoire.ecrire('scores', scores);
+  }
+  function afficherScores() {
+    const creer = (balise, texte, ...enfants) => {
+      const e = document.createElement(balise);
+      e.textContent = texte;   // jamais de HTML : le nom est écrit par le joueur
+      e.append(...enfants);
+      return e;
+    };
+    $('tableaux').replaceChildren(...Object.entries(PLATEAUX).map(([nom, [titre]]) => {
+      const lignes = scores[nom].map((s) => {
+        const jour = s.date ? `, ${new Date(s.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}` : '';
+        const li = creer('li', '', creer('span', s.nom, creer('small', `niveau ${s.niveau}${jour}`)), creer('b', nombre(s.points)));
+        li.classList.toggle('nouveau', s === monScore);
+        return li;
+      });
+      return creer('div', '', creer('h3', titre), lignes.length ? creer('ol', '', ...lignes) : creer('p', 'Pas encore de score.'));
+    }));
+  }
+  function changerNom() {
+    if (!monScore) return;
+    monScore.nom = $('nom').value.trim() || NOM_PAR_DEFAUT;
+    memoire.ecrire('scores', scores);
+  }
+  $('nom').addEventListener('input', changerNom);
+  // Pendant la saisie, la fenêtre monte pour rester au-dessus du clavier de la tablette.
+  $('nom').addEventListener('focus', () => { $('d-victoire').classList.add('saisie'); setTimeout(() => $('nom').select()); });
+  $('nom').addEventListener('blur', () => {
+    $('d-victoire').classList.remove('saisie');
+    if (monScore) $('nom').value = monScore.nom;
+  });
+  $('form-nom').addEventListener('submit', (e) => { e.preventDefault(); $('nom').blur(); });
+
   /* ---------- État ---------- */
   let p;                 // partie en cours, enregistrée après chaque coup
   let M;                 // règles du plateau de cette partie
@@ -806,7 +885,9 @@ dialog :focus-visible { outline-color: #f08a00; }
   }
   function afficherCompte() {
     const n = restantes();
-    $('compte').textContent = (n ? `Il reste ${n} tuiles` : 'Table vide') + (reglages.chrono ? `, ${lisible(tempsEcoule())}` : '');
+    $('compte').textContent = n ? `Il reste ${n} tuiles` : 'Table vide';
+    $('temps').hidden = !reglages.chrono;
+    $('temps').textContent = `Temps : ${lisible(tempsEcoule())}`;
   }
   setInterval(() => { if (reglages.chrono) afficherCompte(); }, 500);
   addEventListener('pagehide', sauver);
@@ -886,7 +967,8 @@ dialog :focus-visible { outline-color: #f08a00; }
     if (!plateau.querySelector('.t[tabindex="0"]:not(.otee)')) deplacerArret(M.libres(p.presentes)[0]);
     const serie = Mahjong.serieEnCours(p.historique), n = Mahjong.score(p.historique);
     $('points').innerHTML = `<b>${nombre(n)}</b> point${n > 1 ? 's' : ''}`;
-    $('possibles').textContent = p.finie ? '' : `Paires possibles : ${M.nombrePaires(p.faces, p.presentes)}`;
+    const possibles = M.nombrePaires(p.faces, p.presentes);
+    $('possibles').textContent = p.finie ? '' : possibles > 1 ? `${possibles} paires possibles` : `${possibles} paire possible`;
     $('serie').classList.toggle('vide', !serie);
     if (serie) {
       $('serie-image').innerHTML = T.image(FAMILLES[serie.cat][1]);
@@ -1031,7 +1113,7 @@ dialog :focus-visible { outline-color: #f08a00; }
   }
   function commencer(partie, animer) {
     p = partie; M = Mahjong[p.plateau];
-    choisie = indice = depuis = null; gene = [];
+    choisie = indice = depuis = monScore = null; gene = [];
     plateau.classList.remove('gagne');
     construire(); afficher(); sauver();
     dire(consigneDeBase());
@@ -1045,6 +1127,9 @@ dialog :focus-visible { outline-color: #f08a00; }
     stats.gagnees++;
     const cle = `${p.plateau}-${p.niveau}`, total = Mahjong.score(p.historique), record = stats.records[cle] || 0;
     stats.records[cle] = Math.max(total, record);
+    inscrire(total);
+    $('form-nom').hidden = !monScore;
+    $('nom').value = NOM_PAR_DEFAUT;
     memoire.ecrire('stats', stats);
     afficher(); sauver();
     dire('Bravo !');
@@ -1115,7 +1200,7 @@ dialog :focus-visible { outline-color: #f08a00; }
     if (t && e.detail === 0) toucher(+t.dataset.i);
   });
   addEventListener('pointerdown', garderAllume);
-  addEventListener('contextmenu', (e) => e.preventDefault());
+  addEventListener('contextmenu', (e) => { if (e.target !== $('nom')) e.preventDefault(); });
 
   /* ---------- Fenêtres ---------- */
   function ouvrir(id) {
@@ -1145,6 +1230,8 @@ dialog :focus-visible { outline-color: #f08a00; }
     recommencer: () => ouvrir('d-recommencer'),
     regles: () => ouvrir('d-regles'),
     familles: () => ouvrir('d-familles'),
+    scores() { afficherScores(); ouvrir('d-scores'); },
+    quitterScores: () => (p.finie ? ouvrir('d-victoire') : actions.fermer()),
     annuler, melanger
   };
   document.querySelectorAll('dialog').forEach((d) => d.addEventListener('close', reglerChrono));
@@ -1199,7 +1286,7 @@ dialog :focus-visible { outline-color: #f08a00; }
   });
 
   /* ---------- Démarrage ---------- */
-  appliquerReglages();
+  appliquerReglages(); afficherScores();
   const reprise = memoire.lire('partie', null), valable = partieValide(reprise);
   commencer(valable ? reprise : partieNeuve(reprise?.plateau === 'petit' ? 'petit' : 'grand', Mahjong.NIVEAUX.includes(reprise?.niveau) ? reprise.niveau : 'moyen'), false);
   $('accueil-reprise').hidden = !enCours();

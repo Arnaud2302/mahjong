@@ -1,5 +1,5 @@
 // Joue dans un vrai Chrome, au doigt, aux dimensions d'une Galaxy Tab A7 (2000 × 1200, densité 1,5).
-// Demande Playwright et Chrome. Lancer depuis ce dossier : node --test navigateur.test.mjs
+// Demande Playwright et Chrome. Lancer depuis ce dossier : node --test --test-force-exit navigateur.test.mjs
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -11,7 +11,8 @@ const MM = 25.4 * 1.5 / 224;   // un pixel CSS en millimètres sur la Tab A7 (22
 const tablette = (width = 1333, height = 800) => ({ viewport: { width, height }, deviceScaleFactor: 1.5, hasTouch: true, isMobile: true });
 let nav;
 before(async () => { nav = await chromium.launch({ channel: 'chrome' }); });
-after(() => nav.close());
+// Chrome met parfois plusieurs minutes à se fermer : on n'attend pas plus de 5 secondes.
+after(() => Promise.race([nav.close(), new Promise((fin) => setTimeout(fin, 5000))]));
 
 const bouton = (plateau, niveau) => `[data-plateau="${plateau}"][data-niveau="${niveau}"]`;
 /* plateau : colonne à toucher sur l'accueil, ou null pour rester sur l'accueil. */
@@ -239,6 +240,84 @@ test('aucune tuile jouable n’est mise en avant, sauf si on le demande dans le 
   assert.notDeepEqual(...(await aspects()));
 });
 
+test('temps : masqué au départ, réglable dans le menu, arrêté pendant le menu, et gardé en mémoire', async () => {
+  const page = await ouvrir({ plateau: 'grand', niveau: 'moyen' });
+  const secondes = async () => { const [m, s] = (await texte(page, '#temps')).match(/^Temps : (\d+):(\d\d)$/).slice(1); return 60 * m + +s; };
+  const basculer = async () => { await page.tap('#b-menu'); await page.waitForTimeout(600); await page.tap('[data-reglage="chrono"]'); };
+  const fermer = async () => { await page.tap('#d-menu [data-action="fermer"]'); await page.waitForTimeout(300); };
+  assert.ok(await page.locator('#temps').isHidden());
+  await page.tap('#b-indice'); for (const i of await montrees(page)) await toucher(page, i);   // le temps démarre
+  await basculer();
+  assert.equal(await page.locator('[data-reglage="chrono"] b').innerText(), 'Oui');
+  const t = await secondes();
+  await page.waitForTimeout(2200);
+  assert.equal(await secondes(), t, 'arrêté quand le menu est ouvert');
+  await fermer(); await page.waitForTimeout(2600);
+  const u = await secondes();
+  assert.ok(u >= t + 2 && u <= t + 5, `${t} puis ${u}`);
+  await page.reload(); await page.waitForTimeout(700);
+  assert.ok(await page.locator('#temps').isVisible(), 'réglage gardé');
+  assert.ok(await secondes() >= u, 'temps gardé');
+  await page.tap('#accueil-reprise [data-action="fermer"]'); await page.waitForTimeout(600);
+  await basculer(); await fermer();
+  assert.ok(await page.locator('#temps').isHidden());
+  assert.deepEqual(page.erreurs, []);
+});
+
+/* Une partie à un coup de la fin : deux tuiles c5, dernière paire à 4 × 2 points. */
+const finDePartie = () => position([[2, 0, 0, 'c5'], [24, 0, 0, 'c5'], [4, 4, 0, 'd1', true], [22, 4, 0, 'd1', true]]);
+async function gagnerVite(scores) {
+  const partie = await finDePartie();
+  partie.historique[0] = { ...partie.historique[0], cat: 'd', serie: 1, points: 4992 };   // total final : 5 000
+  const page = await ouvrir({ partie, preparer: scores && `if (!localStorage['mahjong-solitaire:scores']) localStorage['mahjong-solitaire:scores'] = ${JSON.stringify(JSON.stringify(scores))}` });
+  for (const i of partie.presentes.flatMap((v, k) => (v ? [k] : []))) await toucher(page, i);
+  await page.waitForSelector('#d-victoire[open]'); await page.waitForTimeout(600);
+  return page;
+}
+const tableau = (page, colonne) => page.locator(`#tableaux > div:nth-child(${colonne}) li`).evaluateAll((l) => l.map((e) => [e.querySelector('span').firstChild.textContent, +e.querySelector('b').textContent.replace(/\D/g, '')]));
+
+test('tableau des scores : inscrit d’office au nom prérempli, nom modifiable, gardé après fermeture', async () => {
+  const page = await gagnerVite();
+  assert.equal(await page.inputValue('#nom'), 'Eve-line');
+  assert.notEqual(await page.evaluate(() => document.activeElement.id), 'nom', 'le clavier ne s’ouvre pas tout seul');
+  await page.tap('#d-victoire [data-action="scores"]'); await page.waitForTimeout(600);
+  assert.deepEqual(await tableau(page, 1), [['Eve-line', 5000]]);
+  assert.match(await texte(page, '#tableaux'), /niveau moyen/);
+  assert.match(await texte(page, '#tableaux > div:nth-child(2)'), /Pas encore de score/);
+  await page.tap('#d-scores [data-action="quitterScores"]'); await page.waitForTimeout(600);
+  // Un autre joueur touche le champ et écrit son nom.
+  await page.tap('#nom'); await page.waitForTimeout(100);
+  const champ = await page.locator('#nom').boundingBox();
+  assert.ok(champ.y + champ.height < 330, `champ caché par le clavier (${champ.y + champ.height})`);
+  await page.keyboard.type('Zoé <b>'); await page.keyboard.press('Enter');
+  assert.notEqual(await page.evaluate(() => document.activeElement.id), 'nom', 'Entrée ferme le clavier');
+  await page.tap('#d-victoire [data-action="scores"]'); await page.waitForTimeout(600);
+  assert.deepEqual(await tableau(page, 1), [['Zoé <b>', 5000]]);
+  await page.reload(); await page.waitForTimeout(700);
+  await page.tap('#accueil-debut ' + bouton('grand', 'facile')); await page.waitForTimeout(1300);
+  await page.tap('#b-menu'); await page.waitForTimeout(600);
+  await page.tap('#d-menu [data-action="scores"]'); await page.waitForTimeout(600);
+  assert.deepEqual(await tableau(page, 1), [['Zoé <b>', 5000]]);
+  await page.tap('#d-scores [data-action="quitterScores"]'); await page.waitForTimeout(300);
+  assert.equal(await page.locator('dialog[open]').count(), 0);
+  assert.deepEqual(page.erreurs, []);
+});
+
+test('tableau des scores : cinq places, bien classées, nom vide remplacé', async () => {
+  const s = (nom, points) => ({ nom, points, niveau: 'facile', date: 1 });
+  const page = await gagnerVite({ grand: [s('A', 9000), s('B', 7000), s('C', 5000), s('D', 3000), s('E', 1000)], petit: [] });
+  assert.equal(await page.inputValue('#nom'), 'Eve-line');
+  await page.tap('#nom'); await page.waitForTimeout(100); await page.keyboard.press('Backspace'); await page.keyboard.press('Enter');
+  assert.equal(await page.inputValue('#nom'), 'Eve-line');
+  await page.tap('#d-victoire [data-action="scores"]'); await page.waitForTimeout(600);
+  assert.deepEqual(await tableau(page, 1), [['A', 9000], ['B', 7000], ['C', 5000], ['Eve-line', 5000], ['D', 3000]]);
+  assert.equal(await page.locator('#tableaux li.nouveau').count(), 1);
+  const page2 = await gagnerVite({ grand: [9, 8, 7, 6, 5.5].map((n) => s('A', n * 1000)), petit: [] });
+  assert.ok(await page2.locator('#form-nom').isHidden(), 'hors du tableau : pas de nom à saisir');
+  await page2.tap('#d-victoire [data-action="rejouer"]'); await page2.waitForTimeout(300);
+  assert.equal((await etat(page2)).presentes.filter(Boolean).length, 144);
+});
+
 test('série : elle grandit dans la même famille, résiste à l’attente, et suit le retour en arrière', async () => {
   // Quatre lignes de deux tuiles : bambous, bambous, cercles, bambous.
   const partie = await position([[2, 0, 0, 'b2'], [24, 0, 0, 'b2'], [6, 2, 0, 'b7'], [20, 2, 0, 'b7'], [2, 14, 0, 'c4'], [24, 14, 0, 'c4'], [4, 10, 0, 'b9'], [22, 10, 0, 'b9'],
@@ -356,18 +435,22 @@ test('lisible partout : tailles, consignes entières, fenêtres sans défilement
     'Touchez les deux cadres bleus.', 'Touchez l’autre cadre bleu.', 'Sa pareille est bloquée. Voici une autre paire.', 'Ces deux saisons vont ensemble.',
     'Le mélange est annulé.', 'Les deux tuiles sont revenues.', 'J’ai remis 4 tuiles et tout mélangé.'];
   await Promise.all(cas.map(async ([nom, width, height, mini]) => { for (const plateau of ['petit', 'grand']) {
-    const page = await ouvrir({ options: tablette(width, height), plateau });
+    const page = await ouvrir({ options: tablette(width, height), plateau, preparer: () => {
+      const l = Array.from({ length: 5 }, () => ({ nom: 'Marie-Antoinette', points: 123456, niveau: 'difficile', date: Date.UTC(2026, 8, 28) }));
+      localStorage.setItem('mahjong-solitaire:scores', JSON.stringify({ grand: l, petit: l }));
+    } });
     const m = await page.evaluate((messages) => {
       const boites = (s) => [...document.querySelectorAll(s)].map((e) => e.getBoundingClientRect());
       const t = document.querySelector('#table').getBoundingClientRect(), b = boites('.panneau .bouton');
       const debords = [], c = document.querySelector('.consigne'), msg = document.querySelector('#message');
       // Panneau au plus rempli : grand score, longue série au nom le plus long.
       document.querySelector('#points b').textContent = '123 456';
-      document.querySelector('#possibles').textContent = 'Paires possibles : 12';
+      document.querySelector('#possibles').textContent = '12 paires possibles';
+      document.querySelector('#temps').hidden = false; document.querySelector('#temps').textContent = 'Temps : 1:12:34';
       document.querySelector('#serie').classList.remove('vide');
       document.querySelector('#serie-image').innerHTML = globalThis.Tuiles.image('m3');
       document.querySelector('#serie-n').textContent = '×12'; document.querySelector('#serie-nom').textContent = 'Caractères';
-      for (const s of ['#points', '#compte', '#possibles', '#serie']) {
+      for (const s of ['#points', '#temps', '#compte', '#possibles', '#serie']) {
         const e = document.querySelector(s), q = e.getBoundingClientRect();
         if (e.scrollWidth > e.clientWidth || q.top < 0 || q.right > innerWidth || q.height < 10) debords.push(s);
       }
@@ -393,11 +476,15 @@ test('lisible partout : tailles, consignes entières, fenêtres sans défilement
     assert.ok(m.police >= 19, `${ou} : texte de ${m.police}px`);
     assert.ok(m.tuile * MM >= mini, `${ou} : tuiles de ${(m.tuile * MM).toFixed(1)} mm`);
     if (mini) console.log(`${ou} : tuiles de ${(m.tuile * MM).toFixed(1)} × ${(m.tuile * 1.25 * MM).toFixed(1)} mm`);
-    if (plateau === 'petit') for (const d of ['d-accueil', 'd-nouvelle', 'd-blocage', 'd-victoire', 'd-menu', 'd-regles', 'd-familles', 'd-recommencer']) {
+    if (plateau === 'petit') for (const d of ['d-accueil', 'd-nouvelle', 'd-blocage', 'd-victoire', 'd-scores', 'd-menu', 'd-regles', 'd-familles', 'd-recommencer']) {
       const f = await page.evaluate((id) => {
         document.querySelectorAll('dialog[open]').forEach((x) => x.close());
         const e = document.getElementById(id);
         if (id === 'd-nouvelle') document.getElementById('texte-nouvelle').hidden = document.getElementById('garder').hidden = false;
+        if (id === 'd-victoire') {
+          document.getElementById('points-victoire').textContent = '123 456 points';
+          document.getElementById('texte-victoire').textContent = 'Votre plus longue série : ×12. Votre record au niveau difficile : 123 456 points. C’est votre 128e partie gagnée. Temps : 1:12:34.';
+        }
         e.showModal();
         return [e.scrollHeight - e.clientHeight, e.scrollWidth - e.clientWidth];
       }, d);
