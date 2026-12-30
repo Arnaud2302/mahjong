@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 (0, eval)(html.match(/<script id="moteur">([\s\S]*?)<\/script>/)[1]);
-const { petit, grand, vontEnsemble, hasard, famille, NIVEAUX } = globalThis.Mahjong;
+const { petit, grand, vontEnsemble, hasard, famille, NIVEAUX, POINTS, valeurDuCoup, serieEnCours, score } = globalThis.Mahjong;
 const PLATEAUX = { petit, grand };
 
 const plein = (M) => new Array(M.N).fill(true);
@@ -116,6 +116,28 @@ test('paquets : vrai jeu de 144 tuiles ; en facile, moitié moins de dessins', (
 test('associations : identiques, ou deux fleurs, ou deux saisons', () => {
   assert.ok(vontEnsemble('c5', 'c5') && vontEnsemble('f1', 'f3') && vontEnsemble('s2', 's4'));
   assert.ok(!vontEnsemble('c5', 'c6') && !vontEnsemble('c5', 'b5') && !vontEnsemble('v1', 'v2') && !vontEnsemble('f1', 's1'));
+});
+
+test('séries et points : famille × tuiles restantes × longueur de la série', () => {
+  assert.deepEqual(POINTS, { m: 2, c: 4, b: 6, v: 8, d: 10, f: 12, s: 14 });
+  const h = [];
+  const jouer = (face, restantes) => { const v = valeurDuCoup(h, face, restantes); h.push({ a: 0, b: 1, ...v }); return [v.serie, v.points]; };
+  assert.equal(serieEnCours(h), null);
+  assert.deepEqual(jouer('m8', 144), [1, 288]);
+  assert.deepEqual(jouer('m3', 142), [2, 568]);
+  assert.equal(score(h), 856);
+  assert.deepEqual(jouer('m1', 140), [3, 840]);
+  h.push({ faces: [] });                                  // un mélange n'interrompt pas la série
+  assert.deepEqual(serieEnCours(h), { cat: 'm', n: 3 });
+  assert.deepEqual(jouer('b1', 138), [1, 828]);           // une autre famille en commence une nouvelle
+  assert.deepEqual(jouer('v2', 136), [1, 1088]);          // vents et dragons : deux familles distinctes
+  assert.deepEqual(jouer('d2', 134), [1, 1340]);
+  assert.deepEqual(jouer('f1', 132), [1, 1584]);
+  assert.deepEqual(jouer('f4', 130), [2, 3120]);
+  assert.deepEqual(jouer('s2', 128), [1, 1792]);
+  // Partie enregistrée par une version précédente, sans points : elle reste jouable.
+  assert.equal(score([{ a: 1, b: 2 }]), 0);
+  assert.equal(serieEnCours([{ a: 1, b: 2 }]), null);
 });
 
 test('tuile recouverte : même en partie, elle n’est pas libre', () => {

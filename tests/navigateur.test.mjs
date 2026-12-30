@@ -36,6 +36,7 @@ async function ouvrir({ options = tablette(), plateau = 'petit', niveau = 'facil
 }
 const etat = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('mahjong-solitaire:partie')));
 const texte = (page, sel) => page.locator(sel).innerText();
+const points = async (page) => +(await texte(page, '#points')).replace(/\D/g, '');
 const reste = async (page) => (await etat(page)).presentes.filter(Boolean).length;
 const choisie = (page) => page.evaluate(() => { const t = document.querySelector('.t.choisie'); return t ? +t.dataset.i : null; });
 const montrees = (page) => page.evaluate(() => [...document.querySelectorAll('.t.indice')].map((t) => +t.dataset.i));
@@ -95,6 +96,9 @@ for (const plateau of ['petit', 'grand']) for (const niveau of ['facile', 'moyen
     }
     await page.waitForSelector('#d-victoire[open]');
     assert.match(await texte(page, '#texte-victoire'), /première partie gagnée/);
+    const attendu = await page.evaluate(() => globalThis.Mahjong.score(JSON.parse(localStorage.getItem('mahjong-solitaire:partie')).historique));
+    assert.equal(+(await texte(page, '#points-victoire')).replace(/\D/g, ''), attendu);
+    assert.equal((await page.evaluate(() => JSON.parse(localStorage.getItem('mahjong-solitaire:stats')).records))[`${plateau}-${niveau}`], attendu);
     await page.waitForTimeout(600);
     await page.tap('#d-victoire [data-action="rejouer"]'); await page.waitForTimeout(300);
     const suite = await etat(page);
@@ -164,19 +168,18 @@ test('boutons : l’appui long marche, le double appui ne valide pas la fenêtre
   assert.deepEqual((await etat(page)).faces, avant.faces);
 });
 
-test('consignes : tuile choisie en grand, tuile bloquée expliquée, tuiles différentes signalées', async () => {
+test('consignes : tuile bloquée expliquée, tuiles différentes signalées', async () => {
   const page = await ouvrir();
   const { a, autre, coincee } = await reperes(page);
-  assert.match(await texte(page, '#message'), /deux tuiles claires identiques/);
+  assert.match(await texte(page, '#message'), /deux tuiles identiques/);
   await toucher(page, a);
   assert.match(await texte(page, '#message'), /la même tuile/);
-  assert.equal(await page.locator('#loupe svg').count(), 1);
   await toucher(page, coincee);
-  assert.match(await texte(page, '#message'), /bloquée/);
+  assert.match(await texte(page, '#message'), /Bloquée à gauche et à droite/);
   assert.equal(await page.locator('.t.gene').count(), 2);
   assert.equal(await choisie(page), a, 'la tuile choisie le reste');
   await toucher(page, autre);
-  assert.match(await texte(page, '#message'), /ne vont pas ensemble/);
+  assert.match(await texte(page, '#message'), /Pas la même/);
   assert.equal(await choisie(page), autre);
   assert.equal(await reste(page), 72);
 });
@@ -188,7 +191,7 @@ test('« Montrer une paire » : montre la jumelle de la tuile choisie, puis une 
   await page.tap('#b-indice');
   const paire = await montrees(page);
   assert.ok(paire.includes(a) && paire.length === 2);
-  assert.match(await texte(page, '#message'), /la tuile entourée en vert/);
+  assert.match(await texte(page, '#message'), /l’autre cadre bleu/);
   await toucher(page, paire.find((i) => i !== a));
   assert.equal(await reste(page), 70);
   await page.tap('#b-indice'); const une = String(await montrees(page));
@@ -222,6 +225,46 @@ for (const plateau of ['petit', 'grand']) for (const niveau of ['facile', 'moyen
   });
 }
 
+test('aucune tuile jouable n’est mise en avant, sauf si on le demande dans le menu', async () => {
+  const page = await ouvrir({ plateau: 'grand', niveau: 'moyen' });
+  // Même couche, même dessin attendu : une tuile libre et une tuile bloquée ne doivent différer en rien.
+  const aspects = () => page.evaluate(() => [true, false].map((bloquee) => [...new Set([...document.querySelectorAll('.t')]
+    .filter((t) => t.classList.contains('bloquee') === bloquee)
+    .map((t) => { const v = getComputedStyle(t.querySelector('.voile')), c = getComputedStyle(t); return [v.fill, v.stroke, c.opacity, c.filter, c.transform].join(); }))]));
+  const [bloquees, libres] = await aspects();
+  assert.deepEqual(bloquees, libres);
+  assert.equal(libres.length, 1);
+  await page.tap('#b-menu'); await page.waitForTimeout(600);
+  await page.tap('[data-reglage="voile"]');
+  assert.notDeepEqual(...(await aspects()));
+});
+
+test('série : elle grandit dans la même famille, résiste à l’attente, et suit le retour en arrière', async () => {
+  // Quatre lignes de deux tuiles : bambous, bambous, cercles, bambous.
+  const partie = await position([[2, 0, 0, 'b2'], [24, 0, 0, 'b2'], [6, 2, 0, 'b7'], [20, 2, 0, 'b7'], [2, 14, 0, 'c4'], [24, 14, 0, 'c4'], [4, 10, 0, 'b9'], [22, 10, 0, 'b9'],
+    [4, 4, 0, 'c5', true], [22, 4, 0, 'c5', true]]);
+  const page = await ouvrir({ partie }), avant = await points(page);
+  const paire = async (f) => { for (const i of await page.evaluate((x) => { const p = JSON.parse(localStorage.getItem('mahjong-solitaire:partie')); return p.faces.flatMap((g, k) => (g === x && p.presentes[k] ? [k] : [])); }, f)) await toucher(page, i); };
+  await paire('b2');
+  assert.deepEqual([await texte(page, '#serie-n'), await texte(page, '#serie-nom'), await points(page) - avant], ['×1', 'Bambous', 6 * 8]);
+  await page.waitForTimeout(3000);
+  await paire('b7');
+  assert.equal(await texte(page, '.annonce'), 'Série ×2');
+  assert.match(await texte(page, '#message'), /Série de bambous ×2/);
+  assert.equal(await points(page) - avant, 6 * 8 + 6 * 6 * 2);
+  await paire('c4');
+  assert.deepEqual([await texte(page, '#serie-n'), await texte(page, '#serie-nom')], ['×1', 'Cercles']);
+  await page.tap('#b-annuler');
+  assert.deepEqual([await texte(page, '#serie-n'), await texte(page, '#serie-nom'), await points(page) - avant], ['×2', 'Bambous', 6 * 8 + 6 * 6 * 2]);
+  // L'aide propose d'abord de continuer la série.
+  await page.tap('#b-indice');
+  assert.deepEqual(await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('mahjong-solitaire:partie')); return [...document.querySelectorAll('.t.indice')].map((t) => p.faces[t.dataset.i]); }), ['b9', 'b9']);
+  await page.reload(); await page.waitForTimeout(700);
+  await page.tap('#accueil-reprise [data-action="fermer"]');
+  assert.equal(await texte(page, '#serie-n'), '×2');
+  assert.deepEqual(page.erreurs, []);
+});
+
 test('fleurs et saisons : la consigne rappelle la règle, et deux fleurs différentes partent', async () => {
   const partie = await position([[2, 0, 0, 'f1'], [24, 0, 0, 'f3'], [2, 14, 0, 's2'], [24, 14, 0, 's4'], [4, 10, 0, 'c5', true], [22, 10, 0, 'c5', true]]);
   const page = await ouvrir({ partie });
@@ -229,11 +272,11 @@ test('fleurs et saisons : la consigne rappelle la règle, et deux fleurs différ
   await toucher(page, await lieu('f1'));
   assert.match(await texte(page, '#message'), /une autre fleur/);
   await toucher(page, await lieu('s2'));
-  assert.match(await texte(page, '#message'), /ne vont pas ensemble.*une autre saison/);
+  assert.match(await texte(page, '#message'), /Pas la même.*une autre saison/);
   await toucher(page, await lieu('s4'));
   assert.equal(await reste(page), 2);
   await page.tap('#b-indice');
-  assert.match(await texte(page, '#message'), /les fleurs vont ensemble/);
+  assert.match(await texte(page, '#message'), /Ces deux fleurs vont ensemble/);
 });
 
 test('recommencer cette partie : même donne, même après un mélange', async () => {
@@ -308,29 +351,40 @@ test('lisible partout : tailles, consignes entières, fenêtres sans défilement
     ['debout, plein écran', 800, 1333, 8], ['debout, barres de Chrome', 800, 1160, 8],
     ['couchée, zoom 125 %', 1066, 640, 0], ['couchée, zoom 150 %', 889, 533, 0], ['petite A7 Lite', 1005, 600, 0]
   ];
-  const messages = ['Touchez deux tuiles claires identiques.', 'Touchez maintenant la même tuile.', 'Elles ne vont pas ensemble. Cherchez une autre saison.', 'Touchez maintenant une autre fleur.',
-    'Tuile bloquée : les rouges la serrent des deux côtés.', 'Tuile bloquée : les rouges sont posées dessus.', 'Touchez la tuile entourée en vert.', 'Bien vu ! Cherchez une autre paire.'];
-  const seuls = ['Touchez les deux vertes : les saisons vont ensemble.', 'Cette tuile n’a pas de pareille pour le moment. Voici une autre paire.', 'Les tuiles sont revenues comme avant le mélange.', 'J’ai remis 4 tuiles, puis tout mélangé. Continuez.', 'Couchez la tablette : les tuiles seront plus grandes.'];
+  const messages = ['Touchez deux tuiles identiques.', 'Touchez maintenant la même tuile.', 'Touchez maintenant une autre saison.', 'Bien vu ! Série de caractères ×12.',
+    'Pas la même. Cherchez plutôt celle-ci.', 'Pas la même. Cherchez une autre saison.', 'Bloquée : une autre est posée dessus.', 'Bloquée à gauche et à droite.',
+    'Touchez les deux cadres bleus.', 'Touchez l’autre cadre bleu.', 'Sa pareille est bloquée. Voici une autre paire.', 'Ces deux saisons vont ensemble.',
+    'Le mélange est annulé.', 'Les deux tuiles sont revenues.', 'J’ai remis 4 tuiles et tout mélangé.'];
   await Promise.all(cas.map(async ([nom, width, height, mini]) => { for (const plateau of ['petit', 'grand']) {
     const page = await ouvrir({ options: tablette(width, height), plateau });
-    const m = await page.evaluate(([avec, sans]) => {
+    const m = await page.evaluate((messages) => {
       const boites = (s) => [...document.querySelectorAll(s)].map((e) => e.getBoundingClientRect());
       const t = document.querySelector('#table').getBoundingClientRect(), b = boites('.panneau .bouton');
-      const debords = [], c = document.querySelector('.consigne'), msg = document.querySelector('#message'), loupe = document.querySelector('#loupe');
-      const essai = (texte, image) => {
-        msg.textContent = texte; loupe.innerHTML = image ? globalThis.Tuiles.image('f1') : '';
-        const z = c.getBoundingClientRect(), q = msg.getBoundingClientRect(), l = loupe.getBoundingClientRect();
-        if (q.bottom > z.bottom + 1 || Math.min(q.top, image ? l.top : q.top) < z.top - 1 || q.right > innerWidth || msg.scrollWidth > msg.clientWidth) debords.push(texte);
+      const debords = [], c = document.querySelector('.consigne'), msg = document.querySelector('#message');
+      // Panneau au plus rempli : grand score, longue série au nom le plus long.
+      document.querySelector('#points b').textContent = '123 456';
+      document.querySelector('#possibles').textContent = 'Paires possibles : 12';
+      document.querySelector('#serie').classList.remove('vide');
+      document.querySelector('#serie-image').innerHTML = globalThis.Tuiles.image('m3');
+      document.querySelector('#serie-n').textContent = '×12'; document.querySelector('#serie-nom').textContent = 'Caractères';
+      for (const s of ['#points', '#compte', '#possibles', '#serie']) {
+        const e = document.querySelector(s), q = e.getBoundingClientRect();
+        if (e.scrollWidth > e.clientWidth || q.top < 0 || q.right > innerWidth || q.height < 10) debords.push(s);
+      }
+      const essai = (texte) => {
+        msg.textContent = texte;
+        const z = c.getBoundingClientRect(), q = msg.getBoundingClientRect();
+        if (q.bottom > z.bottom + 1 || q.top < z.top - 1 || q.right > innerWidth || msg.scrollWidth > msg.clientWidth) debords.push(texte);
       };
-      avec.forEach((x) => essai(x, true)); sans.forEach((x) => essai(x, false));
+      messages.forEach(essai);
       return {
         debords, tuile: boites('.t')[0].width * 80 / 90,
         dedans: boites('.t').every((q) => q.left >= t.left && q.right <= t.right && q.top >= t.top && q.bottom <= t.bottom),
         boutons: b.every((q) => q.left >= 0 && q.right <= innerWidth && q.top >= 0 && q.bottom <= innerHeight && q.height >= 48),
         ecart: Math.min(...b.flatMap((p, i) => b.slice(i + 1).map((q) => Math.max(q.top - p.bottom, p.top - q.bottom, q.left - p.right, p.left - q.right)))),
-        police: Math.min(...['#message', '#compte', '#b-indice', '#b-menu'].map((s) => parseFloat(getComputedStyle(document.querySelector(s)).fontSize)))
+        police: Math.min(...['#message', '#compte', '#possibles', '#serie-nom', '#b-indice', '#b-menu'].map((s) => parseFloat(getComputedStyle(document.querySelector(s)).fontSize)))
       };
-    }, [messages, seuls]);
+    }, height > width ? [...messages, 'Couchez la tablette : les tuiles seront plus grandes.'] : messages);
     const ou = `${nom}, ${plateau} plateau`;
     assert.deepEqual(m.debords, [], `${ou} : consigne qui déborde`);
     assert.ok(m.dedans, `${ou} : tuiles hors de la table`);
@@ -339,7 +393,7 @@ test('lisible partout : tailles, consignes entières, fenêtres sans défilement
     assert.ok(m.police >= 19, `${ou} : texte de ${m.police}px`);
     assert.ok(m.tuile * MM >= mini, `${ou} : tuiles de ${(m.tuile * MM).toFixed(1)} mm`);
     if (mini) console.log(`${ou} : tuiles de ${(m.tuile * MM).toFixed(1)} × ${(m.tuile * 1.25 * MM).toFixed(1)} mm`);
-    if (plateau === 'petit') for (const d of ['d-accueil', 'd-nouvelle', 'd-blocage', 'd-victoire', 'd-menu', 'd-regles', 'd-recommencer']) {
+    if (plateau === 'petit') for (const d of ['d-accueil', 'd-nouvelle', 'd-blocage', 'd-victoire', 'd-menu', 'd-regles', 'd-familles', 'd-recommencer']) {
       const f = await page.evaluate((id) => {
         document.querySelectorAll('dialog[open]').forEach((x) => x.close());
         const e = document.getElementById(id);
