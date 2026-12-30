@@ -9,6 +9,9 @@ import { chromium } from 'playwright';
 const PAGE = new URL('../index.html', import.meta.url).href;
 const MM = 25.4 * 1.5 / 224;   // un pixel CSS en millimètres sur la Tab A7 (224 points par pouce)
 const tablette = (width = 1333, height = 800) => ({ viewport: { width, height }, deviceScaleFactor: 1.5, hasTouch: true, isMobile: true });
+/* iPhone 16e : 390 × 844 points à 460 pixels par pouce, densité 3. */
+const telephone = (width = 390, height = 844) => ({ viewport: { width, height }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
+const MM_TEL = 25.4 * 3 / 460;
 let nav;
 before(async () => { nav = await chromium.launch({ channel: 'chrome' }); });
 // Chrome met parfois plusieurs minutes à se fermer : on n'attend pas plus de 5 secondes.
@@ -16,7 +19,7 @@ after(() => Promise.race([nav.close(), new Promise((fin) => setTimeout(fin, 5000
 
 const bouton = (plateau, niveau) => `[data-plateau="${plateau}"][data-niveau="${niveau}"]`;
 /* plateau : colonne à toucher sur l'accueil, ou null pour rester sur l'accueil. */
-async function ouvrir({ options = tablette(), plateau = 'petit', niveau = 'facile', partie, preparer } = {}) {
+async function ouvrir({ plateau = 'petit', options = plateau?.startsWith('tel') ? telephone() : tablette(), niveau = 'facile', partie, preparer } = {}) {
   const contexte = await nav.newContext(options), page = await contexte.newPage();
   page.erreurs = [];
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) page.erreurs.push(m.text()); });
@@ -81,7 +84,7 @@ async function position(liste) {
   return partie;
 }
 
-for (const plateau of ['petit', 'grand']) for (const niveau of ['facile', 'moyen', 'difficile']) {
+for (const plateau of ['petit', 'grand', 'telpetit', 'telgrand']) for (const niveau of ['facile', 'moyen', 'difficile']) {
   test(`partie entière, ${plateau} plateau, ${niveau} : au doigt, jusqu’à la victoire`, async () => {
     const page = await ouvrir({ plateau, niveau });
     const solution = await page.evaluate(() => {
@@ -205,7 +208,7 @@ test('« Montrer une paire » : montre la jumelle de la tuile choisie, puis une 
   await page.tap('#b-indice'); assert.notEqual(String(await montrees(page)), une);
 });
 
-for (const plateau of ['petit', 'grand']) for (const niveau of ['facile', 'moyen', 'difficile']) {
+for (const plateau of ['petit', 'grand', 'telpetit', 'telgrand']) for (const niveau of ['facile', 'moyen', 'difficile']) {
   test(`coups au hasard, ${plateau} plateau, ${niveau} : on finit toujours par gagner`, async () => {
     const page = await ouvrir({ plateau, niveau });
     let melanges = 0;
@@ -514,18 +517,23 @@ test('lisible partout : tailles, consignes entières, fenêtres sans défilement
   const cas = [
     ['couchée, plein écran', 1333, 800, 11.4], ['couchée, barres de Chrome', 1333, 630, 9.5],
     ['debout, plein écran', 800, 1333, 8], ['debout, barres de Chrome', 800, 1160, 8],
-    ['couchée, zoom 125 %', 1066, 640, 0], ['couchée, zoom 150 %', 889, 533, 0], ['petite A7 Lite', 1005, 600, 0]
+    ['couchée, zoom 125 %', 1066, 640, 0], ['couchée, zoom 150 %', 889, 533, 0], ['petite A7 Lite', 1005, 600, 0],
+    ['iPhone 16e, installé', 390, 844, 8.2, [47, 34]], ['iPhone 16e, Safari', 390, 664, 6.4, [0, 0]],
+    ['iPhone 16e couché, installé', 844, 390, 0, [0, 21]], ['iPhone 16e couché, Safari', 750, 340, 0, [0, 0]]
   ];
   const messages = ['Touchez deux tuiles identiques.', 'Touchez maintenant la même tuile.', 'Touchez maintenant une autre saison.', 'Bien vu ! Série de caractères ×12.',
     'Pas la même. Cherchez plutôt celle-ci.', 'Pas la même. Cherchez une autre saison.', 'Bloquée : une autre est posée dessus.', 'Bloquée à gauche et à droite.',
     'Touchez les deux cadres bleus.', 'Touchez l’autre cadre bleu.', 'Sa pareille est bloquée. Voici une autre paire.', 'Ces deux saisons vont ensemble.',
     'Le mélange est annulé.', 'Les deux tuiles sont revenues.', 'J’ai remis 4 tuiles et tout mélangé.',
     'Plus qu’une minute !', 'Le temps est écoulé.', 'Limite dès la prochaine partie.'];
-  await Promise.all(cas.map(async ([nom, width, height, mini]) => { for (const plateau of ['petit', 'grand']) {
-    const page = await ouvrir({ options: tablette(width, height), plateau, preparer: () => {
+  await Promise.all(cas.map(async ([nom, width, height, mini, tel]) => { for (const plateau of tel ? ['telpetit', 'telgrand'] : ['petit', 'grand']) {
+    const page = await ouvrir({ options: (tel ? telephone : tablette)(width, height), plateau, preparer: () => {
       const l = Array.from({ length: 5 }, () => ({ nom: 'Marie-Antoinette', points: 123456, niveau: 'difficile', date: Date.UTC(2026, 8, 28) }));
-      localStorage.setItem('mahjong-solitaire:scores', JSON.stringify({ grand: l, petit: l }));
+      localStorage.setItem('mahjong-solitaire:scores', JSON.stringify({ grand: l, petit: l, telgrand: l, telpetit: l }));
     } });
+    // Encoche et barre d'accueil de l'iPhone.
+    if (tel) await page.cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: tel[0], bottom: tel[1], left: width > height ? 47 : 0, right: width > height ? 47 : 0 } });
+    await page.waitForTimeout(100);
     const m = await page.evaluate((messages) => {
       const boites = (s) => [...document.querySelectorAll(s)].map((e) => e.getBoundingClientRect());
       const t = document.querySelector('#table').getBoundingClientRect(), b = boites('.panneau .bouton');
@@ -538,7 +546,10 @@ test('lisible partout : tailles, consignes entières, fenêtres sans défilement
       document.querySelector('#serie-image').innerHTML = globalThis.Tuiles.image('m3');
       document.querySelector('#serie-n').textContent = '×12'; document.querySelector('#serie-nom').textContent = 'Caractères';
       for (const s of ['#points', '#temps', '#compte', '#possibles', '#serie']) {
-        const e = document.querySelector(s), q = e.getBoundingClientRect();
+        const e = document.querySelector(s);
+        // Sur téléphone, le temps prend la place des paires possibles : on regarde alors l'un puis l'autre.
+        document.querySelector('#temps').hidden = s === '#possibles' && getComputedStyle(e).display === 'none';
+        const q = e.getBoundingClientRect();
         if (e.scrollWidth > e.clientWidth || q.top < 0 || q.right > innerWidth || q.height < 10) debords.push(s);
       }
       const essai = (texte) => {
@@ -546,6 +557,7 @@ test('lisible partout : tailles, consignes entières, fenêtres sans défilement
         const z = c.getBoundingClientRect(), q = msg.getBoundingClientRect();
         if (q.bottom > z.bottom + 1 || q.top < z.top - 1 || q.right > innerWidth || msg.scrollWidth > msg.clientWidth) debords.push(texte);
       };
+      document.querySelector('#temps').hidden = false;
       messages.forEach(essai);
       return {
         debords, tuile: boites('.t')[0].width * 80 / 90,
@@ -554,16 +566,17 @@ test('lisible partout : tailles, consignes entières, fenêtres sans défilement
         ecart: Math.min(...b.flatMap((p, i) => b.slice(i + 1).map((q) => Math.max(q.top - p.bottom, p.top - q.bottom, q.left - p.right, p.left - q.right)))),
         police: Math.min(...['#message', '#compte', '#possibles', '#serie-nom', '#b-indice', '#b-menu'].map((s) => parseFloat(getComputedStyle(document.querySelector(s)).fontSize)))
       };
-    }, height > width ? [...messages, 'Couchez la tablette : les tuiles seront plus grandes.'] : messages);
-    const ou = `${nom}, ${plateau} plateau`;
+    }, tel ? (width > height ? [...messages, 'Tenez le téléphone debout : les tuiles seront plus grandes.'] : messages)
+      : height > width ? [...messages, 'Couchez la tablette : les tuiles seront plus grandes.'] : messages);
+    const ou = `${nom}, ${plateau} plateau`, mm = m.tuile * (tel ? MM_TEL : MM);
     assert.deepEqual(m.debords, [], `${ou} : consigne qui déborde`);
     assert.ok(m.dedans, `${ou} : tuiles hors de la table`);
     assert.ok(m.boutons, `${ou} : boutons`);
     assert.ok(m.ecart >= 8, `${ou} : boutons trop proches (${m.ecart})`);
-    assert.ok(m.police >= 19, `${ou} : texte de ${m.police}px`);
-    assert.ok(m.tuile * MM >= mini, `${ou} : tuiles de ${(m.tuile * MM).toFixed(1)} mm`);
-    if (mini) console.log(`${ou} : tuiles de ${(m.tuile * MM).toFixed(1)} × ${(m.tuile * 1.25 * MM).toFixed(1)} mm`);
-    if (plateau === 'petit') for (const d of ['d-accueil', 'd-nouvelle', 'd-blocage', 'd-victoire', 'd-limite', 'd-scores', 'd-menu', 'd-regles', 'd-familles', 'd-recommencer']) {
+    assert.ok(m.police >= (tel ? 17 : 19), `${ou} : texte de ${m.police}px`);
+    assert.ok(mm >= mini, `${ou} : tuiles de ${mm.toFixed(1)} mm`);
+    if (mini) console.log(`${ou} : tuiles de ${mm.toFixed(1)} × ${(mm * 1.25).toFixed(1)} mm`);
+    if (plateau.endsWith('petit')) for (const d of ['d-accueil', 'd-nouvelle', 'd-blocage', 'd-victoire', 'd-limite', 'd-scores', 'd-menu', 'd-regles', 'd-familles', 'd-recommencer']) {
       const f = await page.evaluate((id) => {
         document.querySelectorAll('dialog[open]').forEach((x) => x.close());
         const limite = id === 'd-limite', e = document.getElementById(limite ? 'd-victoire' : id);
@@ -586,6 +599,26 @@ test('lisible partout : tailles, consignes entières, fenêtres sans défilement
     }
     await page.context().close();
   } }));
+});
+
+test('téléphone : ses propres plateaux, sans plein écran, et la consigne suit le sens de l’appareil', async () => {
+  const proposes = (page) => page.evaluate(() => [...new Set([...document.querySelectorAll('#d-accueil [data-plateau]')].map((b) => b.dataset.plateau))]);
+  const tab = await ouvrir({ plateau: null }), page = await ouvrir({ plateau: null, options: telephone() });
+  assert.deepEqual(await proposes(tab), ['grand', 'petit']);
+  assert.deepEqual(await proposes(page), ['telpetit', 'telgrand']);
+  await page.tap('#accueil-debut ' + bouton('telpetit', 'moyen')); await page.waitForTimeout(1300);
+  assert.equal(await texte(page, '#message'), 'Touchez deux tuiles identiques.');
+  await page.setViewportSize({ width: 844, height: 390 }); await page.waitForTimeout(400);
+  assert.equal(await texte(page, '#message'), 'Tenez le téléphone debout : les tuiles seront plus grandes.');
+  await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(400);
+  assert.equal(await texte(page, '#message'), 'Touchez deux tuiles identiques.');
+  await page.tap('#b-indice'); for (const i of await montrees(page)) await toucher(page, i);
+  assert.equal(await reste(page), 70);
+  await page.reload(); await page.waitForTimeout(700);
+  assert.match(await texte(page, '#texte-reprise'), /il reste 70 tuiles/);
+  await page.tap('#accueil-reprise [data-action="fermer"]'); await page.waitForTimeout(400);
+  assert.equal(await page.locator('.t:not(.otee)').count(), 70);
+  assert.deepEqual([...tab.erreurs, ...page.erreurs], []);
 });
 
 test('mémoire du navigateur bloquée : le jeu marche et prévient', async () => {

@@ -6,8 +6,8 @@ import { readFileSync } from 'node:fs';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 (0, eval)(html.match(/<script id="moteur">([\s\S]*?)<\/script>/)[1]);
-const { petit, grand, vontEnsemble, hasard, famille, NIVEAUX, POINTS, valeurDuCoup, serieEnCours, score, rapidite } = globalThis.Mahjong;
-const PLATEAUX = { petit, grand };
+const { petit, grand, telpetit, telgrand, vontEnsemble, hasard, famille, NIVEAUX, POINTS, valeurDuCoup, serieEnCours, score, rapidite } = globalThis.Mahjong;
+const PLATEAUX = { petit, grand, telpetit, telgrand };
 
 const plein = (M) => new Array(M.N).fill(true);
 const seules = (M, ...idx) => { const p = new Array(M.N).fill(false); idx.forEach((i) => (p[i] = true)); return p; };
@@ -32,6 +32,14 @@ test('plateaux : 72 tuiles en 2 couches, et 144 tuiles en 5 couches (87, 36, 16,
   const couches = (M) => [0, 1, 2, 3, 4].map((z) => M.places.filter((p) => p.z === z).length);
   assert.deepEqual(couches(petit), [43, 29, 0, 0, 0]);
   assert.deepEqual(couches(grand), [87, 36, 16, 4, 1]);
+});
+
+test('plateaux de téléphone : mêmes nombres de tuiles, plus hauts que larges', () => {
+  for (const [M, N, colonnes, rangees] of [[telpetit, 72, 6, 6], [telgrand, 144, 7, 8]]) {
+    assert.equal(M.N, N);
+    assert.deepEqual([Math.max(...M.places.map((p) => p.x)) / 2 + 1, Math.max(...M.places.map((p) => p.y)) / 2 + 1], [colonnes, rangees]);
+    assert.ok(100 * rangees > 80 * colonnes);
+  }
 });
 
 for (const [nom, M] of Object.entries(PLATEAUX)) {
@@ -103,7 +111,7 @@ for (const [nom, M] of Object.entries(PLATEAUX)) {
 }
 
 test('paquets : vrai jeu de 144 tuiles ; en facile, moitié moins de dessins', () => {
-  for (const [M, dessins] of [[petit, 16], [grand, 34]]) for (const niveau of NIVEAUX) {
+  for (const [M, dessins] of [[petit, 16], [grand, 34], [telpetit, 16], [telgrand, 34]]) for (const niveau of NIVEAUX) {
     const c = compter(M.creerPaquet(niveau, hasard(1))), facile = niveau === 'facile';
     const autres = Object.keys(c).filter((t) => !'fs'.includes(t[0]));
     for (const l of 'fs') for (let n = 1; n <= 4; n++) assert.equal(c[l + n], 1);

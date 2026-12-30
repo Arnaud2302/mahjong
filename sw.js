@@ -1,4 +1,4 @@
-/* Garde le jeu sur la tablette pour jouer sans connexion.
+/* Garde le jeu sur l'appareil pour jouer sans connexion.
    Une nouvelle version est chargée en silence et sert au lancement suivant. */
 const CACHE = 'mahjong-solitaire';
 const FICHIERS = ['./', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png', 'icone-masque-512.png'];

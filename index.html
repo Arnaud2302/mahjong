@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f3a2e">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mahjong">
+<link rel="apple-touch-icon" href="icone-180.png">
 <title>Mahjong solitaire</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231f6b55'/%3E%3Crect x='19' y='13' width='32' height='42' rx='5' fill='%23d17c36'/%3E%3Crect x='14' y='8' width='32' height='42' rx='5' fill='%23f6f0e1'/%3E%3Ccircle cx='30' cy='29' r='10' fill='%23c02d28'/%3E%3Ccircle cx='30' cy='29' r='4' fill='%23f6f0e1'/%3E%3C/svg%3E">
 <style>
@@ -18,10 +22,10 @@
 [hidden] { display: none !important; }
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--jade-nuit); }
 body {
-  font: 500 24px/1.35 Roboto, "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  font: 500 24px/1.35 Roboto, system-ui, "Segoe UI", sans-serif;
   color: #fff; height: 100dvh;
   display: grid; grid-template-columns: minmax(0, 1fr) 230px;
-  -webkit-user-select: none; user-select: none;
+  -webkit-user-select: none; user-select: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none;
   touch-action: none;
 }
@@ -31,7 +35,7 @@ button { font: inherit; border: 0; cursor: pointer; touch-action: none; }
 /* ---------- Boutons : pleins, bien visibles, en relief ---------- */
 .bouton {
   display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%;
-  padding: 8px 14px; border-radius: 14px; font-weight: 600; line-height: 1.15; text-align: center;
+  padding: 8px 14px; border-radius: 14px; font-weight: 600; line-height: 1.15; text-align: center; text-wrap: balance;
   background: var(--toile); color: var(--encre); box-shadow: 0 5px 0 var(--toile-ombre);
 }
 .bouton svg { flex: none; width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
@@ -98,7 +102,7 @@ svg.image { width: 100%; height: 100%; display: block; overflow: visible; pointe
 /* ---------- Panneau : points, série en cours, consigne, trois gros boutons, menu ---------- */
 .panneau { display: flex; flex-direction: column; gap: 16px; padding: 14px 16px 18px; min-height: 0; }
 .consigne { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; text-align: center; }
-#message { font-size: 26px; line-height: 1.25; font-weight: 600; }
+#message { font-size: 26px; line-height: 1.25; font-weight: 600; text-wrap: balance; }
 .score { text-align: center; font-size: 21px; line-height: 1.3; color: var(--toile); }
 #points { color: #fff; white-space: nowrap; } #points b { font-size: 34px; line-height: 1.2; }
 #temps { color: #fff; font-variant-numeric: tabular-nums; } #temps.bientot { color: var(--safran); font-weight: 700; }
@@ -127,7 +131,7 @@ dialog .bouton.appuye { transform: translateY(4px); box-shadow: 0 0 0 2px var(--
 dialog :focus-visible { outline-color: #f08a00; }
 .niveaux { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 18px; }
 .niveaux > div { display: grid; gap: 16px; align-content: start; }
-.niveaux h3 { margin: 0; line-height: 1.2; text-align: center; }
+.niveaux h3 { margin: 0; line-height: 1.2; text-align: center; text-wrap: balance; }
 .niveaux small, dialog .bouton small { display: block; font-size: 20px; font-weight: 500; }
 .exemple { display: flex; align-items: center; gap: 8px; }
 .exemple .image { width: 76px; height: 93px; flex: none; }
@@ -196,10 +200,57 @@ dialog :focus-visible { outline-color: #f08a00; }
   .deux .choix { gap: 12px; } .deux .bouton { min-height: 58px; } #nom { min-height: 54px; font-size: 25px; margin-bottom: 8px; } #form-nom label { font-size: 20px; margin-bottom: 4px; } #points-victoire { font-size: 32px; } .total { margin-bottom: 4px; } .tableaux li { padding: 3px 8px; }
   .niveaux { gap: 20px; margin-top: 8px; } .niveaux > div { gap: 11px; } .niveaux h3 { font-size: 21px; } dialog h2 { margin-bottom: 6px; } .niveaux small, dialog .bouton small { font-size: 17px; } .regles { gap: 10px 28px; } .exemple { margin-bottom: 4px; } .regles .image, .familles .image { width: 57px; height: 70px; } .familles { grid-template-columns: repeat(7, 1fr); gap: 6px; font-size: 19px; }
 }
-@media (max-width: 620px) {
-  .regles, .deux, .tableaux { grid-template-columns: 1fr; gap: 8px; }
-  .commandes .bouton { flex-direction: column; gap: 4px; font-size: 18px; padding: 8px 4px; }
-  #possibles { display: none; } #message { font-size: 21px; } .panneau { gap: 10px; padding: 10px; } #points b { font-size: 26px; }
+/* Téléphone debout : points, série et menu en haut ; consigne et boutons en bas, sous le pouce. */
+@media (max-width: 500px) and (max-aspect-ratio: 1/1) {
+  body {
+    grid-template: "score serie menu" auto "table table table" minmax(0, 1fr) "consigne consigne consigne" auto "commandes commandes commandes" auto / minmax(0, 1fr) auto auto;
+    gap: 0 6px; padding: env(safe-area-inset-top, 0px) 0 max(14px, env(safe-area-inset-bottom, 0px)); font-size: 20px;
+  }
+  .panneau { display: contents; }
+  .table { grid-area: table; border-radius: 16px; }
+  .score { grid-area: score; align-self: center; padding: 6px 0 6px 9px; text-align: left; font-size: 17px; line-height: 1.25; white-space: nowrap; }
+  #points b { font-size: 25px; } #temps:not([hidden]) ~ #possibles { display: none; }
+  #serie { grid-area: serie; align-self: center; gap: 6px; padding: 6px; } #serie-image { width: 33px; height: 40px; } #serie b { font-size: 25px; } #serie span { font-size: 17px; }
+  #b-menu { grid-area: menu; align-self: center; width: 72px; min-height: 56px; margin-right: 8px; padding: 6px; }
+  .consigne { grid-area: consigne; min-height: 58px; padding: 4px 10px; } #message { font-size: 20px; line-height: 1.2; }
+  .commandes { grid-area: commandes; display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; padding: 0 8px 5px; }
+  .commandes .bouton { min-height: 62px; padding: 6px 4px; font-size: 19px; } .commandes svg { display: none; }
+}
+/* Téléphone couché */
+@media (max-height: 430px) and (min-aspect-ratio: 1/1) {
+  body { grid-template-columns: minmax(0, 1fr) 250px; padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); font-size: 18px; }
+  .panneau { display: grid; grid-template: "score score" auto "serie serie" auto "consigne consigne" minmax(0, 1fr) "indice annuler" auto "nouvelle menu" auto / 1fr 1fr; gap: 9px; padding: 5px 10px 10px; }
+  .score { grid-area: score; font-size: 17px; line-height: 1.15; } #temps:not([hidden]) ~ #possibles { display: none; }
+  #serie { grid-area: serie; } .consigne { grid-area: consigne; min-height: 0; } #message { font-size: 18px; line-height: 1.15; }
+  .commandes { display: contents; } .commandes .bouton, #b-menu { grid-area: auto; min-height: 50px; padding: 4px; font-size: 18px; } .commandes svg { display: none; }
+}
+/* Fenêtres sur téléphone, debout ou couché */
+@media (max-width: 500px), (max-height: 430px) {
+  dialog, #d-menu, #d-regles, #d-familles, #d-scores, #d-nouvelle, #d-accueil.debut, #d-victoire { width: calc(100vw - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); }
+  dialog { padding: 16px 16px 22px; max-height: calc(100dvh - 34px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); font-size: 20px; }
+  dialog button { touch-action: pan-y; }
+  dialog h2 { font-size: 27px; margin-bottom: 8px; } dialog h3 { font-size: 20px; } .choix { gap: 13px; margin-top: 16px; }
+  dialog .bouton { min-height: 60px; padding: 6px 8px; } .note { font-size: 18px; margin-top: 8px; }
+  .niveaux { gap: 14px; margin-top: 10px; } .niveaux > div { gap: 13px; } .niveaux .bouton { min-height: 70px; } .niveaux small, dialog .bouton small { font-size: 17px; }
+  .deux { grid-template-columns: 1fr; gap: 10px; } .deux .choix { grid-template-columns: 1fr 1fr; gap: 13px 12px; } .deux .principal { grid-column: 1 / -1; }
+  .deux .bouton { min-height: 58px; } .option { min-height: 52px; padding: 5px 0; } .option b { min-width: 66px; padding: 5px 10px; }
+  .regles { gap: 14px 16px; } .regle p { font-size: 18px; line-height: 1.2; } .exemple { gap: 4px; margin-bottom: 6px; } .regles .image { width: 36px; height: 44px; } .exemple .pas { width: 24px; height: 24px; margin-left: 2px; }
+  .familles { grid-template-columns: repeat(4, 1fr); gap: 10px 4px; font-size: 17px; } .familles .image { width: 50px; height: 61px; margin-bottom: 4px; }
+  .tableaux { grid-template-columns: 1fr; gap: 6px; } .tableaux h3 { margin-bottom: 2px; } .tableaux li { grid-template-columns: 20px minmax(0, 1fr) auto; padding: 1px 6px; line-height: 1.08; } .tableaux small { font-size: 16px; } .tableaux + .choix { margin-top: 10px; } #t-scores { margin-bottom: 2px; }
+  #form-nom label { font-size: 18px; margin-bottom: 4px; } #nom { min-height: 54px; font-size: 24px; margin-bottom: 10px; } #points-victoire { font-size: 32px; }
+  #d-victoire.saisie { margin-top: calc(10px + env(safe-area-inset-top, 0px)); }
+}
+@media (max-height: 430px) and (min-aspect-ratio: 1/1) {
+  dialog { padding: 10px 16px 16px; max-height: calc(100dvh - 26px); font-size: 18px; } dialog h2 { font-size: 23px; margin-bottom: 4px; } .choix { gap: 10px; margin-top: 10px; }
+  dialog .bouton { min-height: 50px; } .niveaux { margin-top: 4px; } .niveaux > div { gap: 10px; } .niveaux .bouton { min-height: 45px; } .niveaux .bouton small { display: none; } .niveaux h3 small, #t-scores { display: none; } #t-nouvelle { float: left; margin-right: 16px; } #d-nouvelle .choix .bouton { min-height: 46px; }
+  .deux { grid-template-columns: 1fr 1fr; gap: 24px; } .deux .bouton { min-height: 56px; } .option { min-height: 46px; padding: 3px 0; } .note { font-size: 17px; margin-top: 4px; }
+  .regles { grid-template-columns: repeat(4, 1fr); } .regle p { font-size: 17px; } .familles { grid-template-columns: repeat(7, 1fr); }
+  .tableaux { grid-template-columns: 1fr 1fr; gap: 24px; } .tableaux + .choix .bouton { min-height: 46px; }
+  .total { margin-bottom: 0; } #points-victoire { font-size: 27px; } #form-nom { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; margin-bottom: 6px; } #form-nom label, #nom { margin-bottom: 0; } #nom { min-height: 48px; }
+  #d-victoire .choix { grid-template-columns: repeat(3, 1fr); } #d-victoire .principal { grid-column: auto; }
+}
+@media (max-width: 380px) and (max-aspect-ratio: 1/1) {
+  #serie span { display: none; } .commandes .bouton { font-size: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .t, .t.otee, .t.trouvee.otee, .donne .t, .t.non, .t.indice .voile { transition: none; animation: none !important; }
@@ -364,6 +415,17 @@ dialog :focus-visible { outline-color: #f08a00; }
     ...[2, 4, 6, 8, 10, 12].map((y) => [1, y, 8, 6]),
     ...[4, 6, 8, 10].map((y) => [2, y, 10, 4]),
     [3, 6, 12, 2], [3, 8, 12, 2], [4, 7, 13, 1]
+  ];
+
+  /* Téléphone tenu debout : plateaux en hauteur, six ou sept tuiles de large au plus.
+     lignes : même rangée de n tuiles, à partir de x, pour chaque y donné. */
+  const lignes = (z, x, n, ...ys) => ys.map((y) => [z, y, x, n]);
+  const TEL_PETIT = [
+    ...lignes(0, 0, 6, 0, 2, 4, 6, 8, 10), ...lignes(1, 2, 4, 0, 2, 4, 6, 8, 10), ...lignes(2, 2, 4, 4, 6), ...lignes(3, 4, 2, 4, 6)
+  ];
+  const TEL_GRAND = [
+    ...lignes(0, 0, 7, 0, 2, 4, 6, 8, 10, 12, 14), ...lignes(1, 2, 5, 0, 2, 4, 6, 8, 10, 12, 14), ...lignes(2, 2, 5, 2, 4, 6, 8, 10, 12),
+    ...lignes(2, 6, 1, 0, 14), ...lignes(3, 4, 3, 4, 6, 8, 10), ...lignes(4, 5, 2, 6, 8)
   ];
 
   /* ---------- Tuiles ----------
@@ -623,7 +685,9 @@ dialog :focus-visible { outline-color: #f08a00; }
     NIVEAUX: Object.keys(NIVEAUX), famille, vontEnsemble, hasard,
     POINTS, serieEnCours, valeurDuCoup, score, rapidite,
     petit: creerJeu(placer(PETIT), creerPaquetPour(72)),
-    grand: creerJeu(placer(TORTUE), creerPaquetPour(144))
+    grand: creerJeu(placer(TORTUE), creerPaquetPour(144)),
+    telpetit: creerJeu(placer(TEL_PETIT), creerPaquetPour(72)),
+    telgrand: creerJeu(placer(TEL_GRAND), creerPaquetPour(144))
   };
 })(globalThis);
 </script>
@@ -786,6 +850,7 @@ dialog :focus-visible { outline-color: #f08a00; }
   const $ = (id) => document.getElementById(id);
   const plateau = $('plateau'), table = $('table');
   const TACTILE = matchMedia('(pointer: coarse)').matches;
+  const TELEPHONE = Math.min(screen.width, screen.height) < 500;
 
   /* ---------- Mémoire du navigateur ---------- */
   const memoire = {
@@ -803,10 +868,15 @@ dialog :focus-visible { outline-color: #f08a00; }
   const stats = { gagnees: 0, records: {}, ...memoire.lire('stats', {}) };
 
   /* ---------- Choix de la partie : un seul appui donne le plateau et le niveau ---------- */
-  const PLATEAUX = { grand: ['Plateau classique', '144 tuiles, partie longue'], petit: ['Grandes tuiles', '72 tuiles, partie courte'] };
+  const PLATEAUX = {
+    grand: ['Plateau classique', '144 tuiles, partie longue'], petit: ['Grandes tuiles', '72 tuiles, partie courte'],
+    telgrand: ['Grand plateau', '144 tuiles, partie longue'], telpetit: ['Grandes tuiles', '72 tuiles, partie courte']
+  };
+  // Chaque appareil propose les deux plateaux faits pour son écran.
+  const ICI = (TELEPHONE ? ['telpetit', 'telgrand'] : ['grand', 'petit']).map((nom) => [nom, PLATEAUX[nom]]);
   const NIVEAUX = { facile: ['Facile', 'beaucoup de paires'], moyen: ['Moyen', 'comme un vrai jeu'], difficile: ['Difficile', 'il faut bien choisir'] };
   document.querySelectorAll('.niveaux').forEach((e) => {
-    e.innerHTML = Object.entries(PLATEAUX).map(([nom, [titre, detail]]) =>
+    e.innerHTML = ICI.map(([nom, [titre, detail]]) =>
       `<div role="group" aria-label="${titre}"><h3>${titre}<small>${detail}</small></h3>` +
       Object.entries(NIVEAUX).map(([niveau, [n, d]]) =>
         `<button class="bouton" data-action="jouer" data-plateau="${nom}" data-niveau="${niveau}"><span>${n}<small>${d}</small></span></button>`).join('') +
@@ -826,6 +896,7 @@ dialog :focus-visible { outline-color: #f08a00; }
   const anciens = (nom) => trier(Object.entries(stats.records).filter(([c]) => c.startsWith(nom + '-'))
     .map(([c, points]) => ({ nom: NOM_PAR_DEFAUT, points, niveau: c.split('-')[1] })));
   const scores = memoire.lire('scores', null) || { grand: anciens('grand'), petit: anciens('petit') };
+  for (const nom of Object.keys(PLATEAUX)) scores[nom] ||= [];
   let monScore = null;   // ligne de la partie qui vient d'être gagnée, si elle est au tableau
   let avant = null;      // tableau et record d'avant cette partie, pour pouvoir la reprendre après la limite
   function inscrire(points) {
@@ -842,7 +913,7 @@ dialog :focus-visible { outline-color: #f08a00; }
       e.append(...enfants);
       return e;
     };
-    $('tableaux').replaceChildren(...Object.entries(PLATEAUX).map(([nom, [titre]]) => {
+    $('tableaux').replaceChildren(...ICI.map(([nom, [titre]]) => {
       const lignes = scores[nom].map((s) => {
         const jour = s.date ? `, ${new Date(s.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}` : '';
         const li = creer('li', '', creer('span', s.nom, creer('small', `niveau ${s.niveau}${jour}`)), creer('b', nombre(s.points)));
@@ -886,7 +957,7 @@ dialog :focus-visible { outline-color: #f08a00; }
   const bloquee = () => !p.finie && !M.nombrePaires(p.faces, p.presentes);
 
   function partieValide(q) {
-    const N = q && ['petit', 'grand'].includes(q.plateau) && Mahjong[q.plateau].N;
+    const N = q && Object.hasOwn(PLATEAUX, q.plateau) && Mahjong[q.plateau].N;
     return N && !q.finie && Mahjong.NIVEAUX.includes(q.niveau) && Array.isArray(q.historique) &&
       [q.faces, q.presentes].every((l) => Array.isArray(l) && l.length === N) && q.faces.every((f) => T.TOUTES.includes(f));
   }
@@ -957,7 +1028,7 @@ dialog :focus-visible { outline-color: #f08a00; }
     const pos = M.places.map(({ x, y, z }) => ({ x: x * 40 - z * 10, y: y * 50 - z * 10, z }));
     const x0 = Math.min(...pos.map((q) => q.x)) - 7, y0 = Math.min(...pos.map((q) => q.y)) - 9;
     const l = Math.max(...pos.map((q) => q.x)) + 99 - x0, h = Math.max(...pos.map((q) => q.y)) + 119 - y0;
-    const [mx, my, mt] = p.plateau === 'petit' ? [360, 250, 470] : [560, 400, 700];
+    const [mx, my, mt] = { petit: [360, 250, 470], grand: [560, 400, 700], telpetit: [240, 300, 460], telgrand: [280, 400, 540] }[p.plateau];
     for (const [k, v] of Object.entries({ l, h, mx: mx - x0, my: my - y0, mt })) plateau.style.setProperty('--' + k, v);
     plateau.dataset.l = l; plateau.dataset.h = h;
     // Ordre de dessin : du bas vers le haut, puis du fond en haut à gauche vers l'avant.
@@ -1012,7 +1083,11 @@ dialog :focus-visible { outline-color: #f08a00; }
     afficherCompte();
   }
   const dire = (texte) => { $('message').textContent = texte; };
-  const consigneDeBase = () => 'Touchez deux tuiles identiques.';
+  const consigneDeBase = () => (TELEPHONE && innerWidth > innerHeight
+    ? 'Tenez le téléphone debout : les tuiles seront plus grandes.' : 'Touchez deux tuiles identiques.');
+  matchMedia('(orientation: portrait)').addEventListener('change', () => {
+    if (TELEPHONE && !p.finie && choisie === null && !indice) dire(consigneDeBase());
+  });
 
   function appliquerReglages() {
     plateau.classList.toggle('griser', reglages.voile);
@@ -1341,7 +1416,7 @@ dialog :focus-visible { outline-color: #f08a00; }
   /* ---------- Démarrage ---------- */
   appliquerReglages(); afficherScores();
   const reprise = memoire.lire('partie', null), valable = partieValide(reprise);
-  commencer(valable ? reprise : partieNeuve(reprise?.plateau === 'petit' ? 'petit' : 'grand', Mahjong.NIVEAUX.includes(reprise?.niveau) ? reprise.niveau : 'moyen'), false);
+  commencer(valable ? reprise : partieNeuve(ICI.some(([nom]) => nom === reprise?.plateau) ? reprise.plateau : ICI[0][0], Mahjong.NIVEAUX.includes(reprise?.niveau) ? reprise.niveau : 'moyen'), false);
   $('accueil-reprise').hidden = !enCours();
   $('accueil-debut').hidden = enCours();
   $('d-accueil').classList.toggle('debut', !enCours());
