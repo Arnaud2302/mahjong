@@ -1,0 +1,391 @@
+// Joue dans un vrai Chrome, au doigt, aux dimensions d'une Galaxy Tab A7 (2000 × 1200, densité 1,5).
+// Demande Playwright et Chrome. Lancer depuis ce dossier : node --test navigateur.test.mjs
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
+import { chromium } from 'playwright';
+
+const PAGE = new URL('../index.html', import.meta.url).href;
+const MM = 25.4 * 1.5 / 224;   // un pixel CSS en millimètres sur la Tab A7 (224 points par pouce)
+const tablette = (width = 1333, height = 800) => ({ viewport: { width, height }, deviceScaleFactor: 1.5, hasTouch: true, isMobile: true });
+let nav;
+before(async () => { nav = await chromium.launch({ channel: 'chrome' }); });
+after(() => nav.close());
+
+const bouton = (plateau, niveau) => `[data-plateau="${plateau}"][data-niveau="${niveau}"]`;
+/* plateau : colonne à toucher sur l'accueil, ou null pour rester sur l'accueil. */
+async function ouvrir({ options = tablette(), plateau = 'petit', niveau = 'facile', partie, preparer } = {}) {
+  const contexte = await nav.newContext(options), page = await contexte.newPage();
+  page.erreurs = [];
+  page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) page.erreurs.push(m.text()); });
+  page.on('pageerror', (e) => page.erreurs.push(e.message));
+  await page.addInitScript(() => { Element.prototype.requestFullscreen = async function () { window.pleinEcranDemande = true; }; });
+  if (preparer) await page.addInitScript(preparer);
+  if (partie) await page.addInitScript((p) => {
+    if (sessionStorage.getItem('imposee')) return;
+    sessionStorage.setItem('imposee', '1');
+    localStorage.setItem('mahjong-solitaire:partie', JSON.stringify(p));
+  }, partie);
+  await page.goto(PAGE); await page.waitForTimeout(600);
+  if (partie) await page.tap('#accueil-reprise [data-action="fermer"]');
+  else if (plateau) await page.tap('#accueil-debut ' + bouton(plateau, niveau));
+  await page.waitForTimeout(plateau && !partie ? 1300 : 300);
+  page.cdp = await contexte.newCDPSession(page);
+  return page;
+}
+const etat = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('mahjong-solitaire:partie')));
+const texte = (page, sel) => page.locator(sel).innerText();
+const reste = async (page) => (await etat(page)).presentes.filter(Boolean).length;
+const choisie = (page) => page.evaluate(() => { const t = document.querySelector('.t.choisie'); return t ? +t.dataset.i : null; });
+const montrees = (page) => page.evaluate(() => [...document.querySelectorAll('.t.indice')].map((t) => +t.dataset.i));
+const boite = (page, i) => page.evaluate((n) => {
+  const r = document.querySelector(`.t[data-i="${n}"]`).getBoundingClientRect(), e = r.width / 90;
+  return { x: r.x, y: r.y, l: 80 * e, h: 100 * e, cx: r.x + 40 * e, cy: r.y + 50 * e };
+}, i);
+async function toucher(page, i, dx = 0, dy = 0) {
+  const b = await boite(page, i);
+  await page.touchscreen.tap(b.cx + dx, b.cy + dy);
+}
+/* Geste au doigt, détaillé : appui, glissement éventuel, durée, relâchement. */
+async function geste(page, x, y, { duree = 60, gx = 0, gy = 0 } = {}) {
+  const envoi = (type, px, py) => page.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: px, y: py }] });
+  await envoi('touchStart', x, y);
+  if (gx || gy) for (let k = 1; k <= 4; k++) await envoi('touchMove', x + gx * k / 4, y + gy * k / 4);
+  await page.waitForTimeout(duree);
+  await envoi('touchEnd');
+}
+/* Deux paires de tuiles libres de dessins différents, et une tuile coincée. */
+const reperes = (page) => page.evaluate(() => {
+  const p = JSON.parse(localStorage.getItem('mahjong-solitaire:partie')), M = globalThis.Mahjong[p.plateau];
+  const paires = M.pairesJouables(p.faces, p.presentes).filter(([i]) => !'fs'.includes(p.faces[i][0]));
+  const [a, b] = paires[0];
+  return {
+    a, b, autre: M.libres(p.presentes).find((i) => !globalThis.Mahjong.vontEnsemble(p.faces[i], p.faces[a])),
+    coincee: M.places.findIndex((q, i) => q.z === 1 && M.etatTuile(i, p.presentes).coincee)
+  };
+});
+async function position(liste) {
+  const page = await ouvrir({ plateau: null });
+  const partie = await page.evaluate((l) => {
+    const M = globalThis.Mahjong.grand, faces = new Array(M.N).fill('c1'), presentes = new Array(M.N).fill(false), historique = [];
+    const lieu = (x, y, z) => M.places.findIndex((q) => q.x === x && q.y === y && q.z === z);
+    for (const [x, y, z, f, ote] of l) { faces[lieu(x, y, z)] = f; presentes[lieu(x, y, z)] = !ote; }
+    const otees = l.filter((q) => q[4]).map(([x, y, z]) => lieu(x, y, z));
+    for (let k = 0; k < otees.length; k += 2) historique.push({ a: otees[k], b: otees[k + 1] });
+    return { plateau: 'grand', niveau: 'moyen', graine: 5, faces, presentes, historique, temps: 1000, commencee: true, finie: false };
+  }, liste);
+  await page.context().close();
+  return partie;
+}
+
+for (const plateau of ['petit', 'grand']) for (const niveau of ['facile', 'moyen', 'difficile']) {
+  test(`partie entière, ${plateau} plateau, ${niveau} : au doigt, jusqu’à la victoire`, async () => {
+    const page = await ouvrir({ plateau, niveau });
+    const solution = await page.evaluate(() => {
+      const p = JSON.parse(localStorage.getItem('mahjong-solitaire:partie'));
+      return globalThis.Mahjong[p.plateau].nouvelleDonne(p.graine, p.niveau).solution;
+    });
+    // Une main met plus d'une demi-seconde à revenir au même endroit ; plus vite, c'est un rebond, ignoré.
+    let avant = { cx: -999, cy: -999 };
+    for (const i of solution.flat()) {
+      const b = await boite(page, i);
+      if (Math.hypot(b.cx - avant.cx, b.cy - avant.cy) < b.l * 50 / 80) await page.waitForTimeout(520);
+      await toucher(page, i); avant = b;
+    }
+    await page.waitForSelector('#d-victoire[open]');
+    assert.match(await texte(page, '#texte-victoire'), /première partie gagnée/);
+    await page.waitForTimeout(600);
+    await page.tap('#d-victoire [data-action="rejouer"]'); await page.waitForTimeout(300);
+    const suite = await etat(page);
+    assert.deepEqual([suite.plateau, suite.niveau, suite.finie], [plateau, niveau, false]);
+    assert.deepEqual(page.erreurs, []);
+  });
+}
+
+test('gestes hésitants : appui long, doigt qui glisse, double appui, appui à côté', async () => {
+  const page = await ouvrir();
+  const { a, b } = await reperes(page), A = await boite(page, a), B = await boite(page, b);
+  // Appui long : la tuile est choisie, et le reste après le relâchement.
+  await geste(page, A.cx, A.cy, { duree: 1300 });
+  assert.equal(await choisie(page), a, 'appui long');
+  await page.waitForTimeout(600);
+  await toucher(page, a); assert.equal(await choisie(page), null, 'un second appui, plus tard, la repose');
+  await page.waitForTimeout(600);
+  // Double appui, comme avec une souris : la tuile reste choisie.
+  await geste(page, A.cx, A.cy); await page.waitForTimeout(120); await geste(page, A.cx + 6, A.cy + 4);
+  assert.equal(await choisie(page), a, 'double appui');
+  // Doigt qui glisse de 30 pixels pendant l'appui.
+  await geste(page, B.cx, B.cy, { duree: 200, gx: 30, gy: 12 });
+  assert.equal(await reste(page), 70, 'glissement');
+  // Double appui sur la seconde tuile : rien d'autre n'est touché dessous.
+  await geste(page, B.cx, B.cy);
+  assert.equal(await choisie(page), null, 'rebond après une paire');
+});
+
+test('appui juste à côté d’une tuile libre : c’est elle qui est choisie', async () => {
+  const page = await ouvrir();
+  // Le bout gauche de la rangée centrale, touché dans le vide, 2 mm trop à gauche.
+  const i = await page.evaluate(() => globalThis.Mahjong.petit.places.findIndex((q) => q.x === 0 && q.y === 4 && q.z === 0));
+  const b = await boite(page, i);
+  await page.touchscreen.tap(b.x - 2 / MM, b.cy);
+  assert.equal(await choisie(page), i);
+  // Dans le vide complet, il ne se passe rien.
+  await page.waitForTimeout(600);
+  await page.touchscreen.tap(4, 4);
+  assert.equal(await choisie(page), i);
+});
+
+test('un pouce posé sur le bord n’empêche pas de jouer et ne déclenche rien', async () => {
+  const page = await ouvrir();
+  const { a } = await reperes(page), A = await boite(page, a);
+  const m = await page.locator('#b-menu').boundingBox(), pouce = { x: m.x + m.width / 2, y: m.y + 20, id: 1 };
+  await page.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pouce] });
+  await page.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pouce, { x: A.cx, y: A.cy, id: 2 }] });
+  assert.equal(await choisie(page), a);
+  await page.waitForTimeout(4200);
+  await page.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  assert.ok(await page.locator('#d-menu').isHidden());
+});
+
+test('boutons : l’appui long marche, le double appui ne valide pas la fenêtre qui s’ouvre', async () => {
+  const page = await ouvrir();
+  const m = async (sel) => { const r = await page.locator(sel).boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+  await geste(page, ...(await m('#b-indice')), { duree: 1200 });
+  assert.equal((await montrees(page)).length, 2);
+  const avant = await etat(page);
+  const [x, y] = await m('#b-nouvelle');
+  await geste(page, x, y); await geste(page, x, y);
+  // Second appui rapide, à l'endroit d'un bouton de la fenêtre.
+  await geste(page, ...(await m('#d-nouvelle ' + bouton('petit', 'facile'))));
+  assert.ok(await page.locator('#d-nouvelle').isVisible());
+  await page.waitForTimeout(600);
+  await page.tap('#garder button');
+  assert.deepEqual((await etat(page)).faces, avant.faces);
+});
+
+test('consignes : tuile choisie en grand, tuile bloquée expliquée, tuiles différentes signalées', async () => {
+  const page = await ouvrir();
+  const { a, autre, coincee } = await reperes(page);
+  assert.match(await texte(page, '#message'), /deux tuiles claires identiques/);
+  await toucher(page, a);
+  assert.match(await texte(page, '#message'), /la même tuile/);
+  assert.equal(await page.locator('#loupe svg').count(), 1);
+  await toucher(page, coincee);
+  assert.match(await texte(page, '#message'), /bloquée/);
+  assert.equal(await page.locator('.t.gene').count(), 2);
+  assert.equal(await choisie(page), a, 'la tuile choisie le reste');
+  await toucher(page, autre);
+  assert.match(await texte(page, '#message'), /ne vont pas ensemble/);
+  assert.equal(await choisie(page), autre);
+  assert.equal(await reste(page), 72);
+});
+
+test('« Montrer une paire » : montre la jumelle de la tuile choisie, puis une autre paire', async () => {
+  const page = await ouvrir();
+  const { a } = await reperes(page);
+  await toucher(page, a);
+  await page.tap('#b-indice');
+  const paire = await montrees(page);
+  assert.ok(paire.includes(a) && paire.length === 2);
+  assert.match(await texte(page, '#message'), /la tuile entourée en vert/);
+  await toucher(page, paire.find((i) => i !== a));
+  assert.equal(await reste(page), 70);
+  await page.tap('#b-indice'); const une = String(await montrees(page));
+  await page.tap('#b-indice'); assert.notEqual(String(await montrees(page)), une);
+});
+
+for (const plateau of ['petit', 'grand']) for (const niveau of ['facile', 'moyen', 'difficile']) {
+  test(`coups au hasard, ${plateau} plateau, ${niveau} : on finit toujours par gagner`, async () => {
+    const page = await ouvrir({ plateau, niveau });
+    let melanges = 0;
+    for (let tour = 0; tour < 600 && !(await etat(page)).finie; tour++) {
+      if (await page.locator('#d-blocage').isVisible()) {
+        await page.waitForTimeout(550);
+        await page.tap('#d-blocage [data-action="melanger"]'); melanges++;
+        await page.waitForTimeout(350); continue;
+      }
+      const paire = await page.evaluate(() => {
+        const p = JSON.parse(localStorage.getItem('mahjong-solitaire:partie'));
+        const l = globalThis.Mahjong[p.plateau].pairesJouables(p.faces, p.presentes);
+        return l[Math.floor(Math.random() * l.length)];
+      });
+      if (!paire) { await page.waitForTimeout(300); continue; }
+      const g = () => (Math.random() - .5) * 24;
+      await toucher(page, paire[0], g(), g()); await toucher(page, paire[1], g(), g());
+      if (await choisie(page) !== null) { await page.waitForTimeout(520); await toucher(page, await choisie(page)); }
+    }
+    await page.waitForSelector('#d-victoire[open]');
+    console.log(`${plateau} plateau, ${niveau}, coups au hasard : gagné après ${melanges} mélange(s)`);
+    assert.deepEqual(page.erreurs, []);
+    await page.context().close();
+  });
+}
+
+test('fleurs et saisons : la consigne rappelle la règle, et deux fleurs différentes partent', async () => {
+  const partie = await position([[2, 0, 0, 'f1'], [24, 0, 0, 'f3'], [2, 14, 0, 's2'], [24, 14, 0, 's4'], [4, 10, 0, 'c5', true], [22, 10, 0, 'c5', true]]);
+  const page = await ouvrir({ partie });
+  const lieu = (f) => page.evaluate((x) => { const p = JSON.parse(localStorage.getItem('mahjong-solitaire:partie')); return p.faces.findIndex((g, i) => g === x && p.presentes[i]); }, f);
+  await toucher(page, await lieu('f1'));
+  assert.match(await texte(page, '#message'), /une autre fleur/);
+  await toucher(page, await lieu('s2'));
+  assert.match(await texte(page, '#message'), /ne vont pas ensemble.*une autre saison/);
+  await toucher(page, await lieu('s4'));
+  assert.equal(await reste(page), 2);
+  await page.tap('#b-indice');
+  assert.match(await texte(page, '#message'), /les fleurs vont ensemble/);
+});
+
+test('recommencer cette partie : même donne, même après un mélange', async () => {
+  const page = await ouvrir({ niveau: 'difficile' }), debut = await etat(page);
+  await page.tap('#b-indice'); for (const i of await montrees(page)) await toucher(page, i);
+  await page.tap('#b-menu'); await page.waitForTimeout(600);
+  assert.match(await texte(page, '#texte-stats'), /grandes tuiles, niveau difficile/);
+  await page.tap('#b-melanger'); await page.waitForTimeout(400);
+  await page.tap('#b-menu'); await page.waitForTimeout(600);
+  await page.tap('#b-recommencer'); await page.waitForTimeout(600);
+  await page.tap('#d-recommencer [data-action="redepart"]'); await page.waitForTimeout(300);
+  const fin = await etat(page);
+  assert.deepEqual([fin.faces, fin.niveau, fin.historique.length, fin.presentes.every(Boolean)], [debut.faces, 'difficile', 0, true]);
+});
+
+test('attente : une nouvelle partie se prépare vite, même sur un processeur six fois plus lent', async () => {
+  const page = await ouvrir();
+  await page.cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+  for (const [plateau, niveau] of [['petit', 'difficile'], ['grand', 'facile'], ['grand', 'difficile']]) {
+    const t = await page.evaluate(([n, v]) => Array.from({ length: 12 }, (_, g) => {
+      const t0 = performance.now(); globalThis.Mahjong[n].nouvelleDonne(g + 1, v); return performance.now() - t0;
+    }).sort((a, b) => a - b), [plateau, niveau]);
+    console.log(`${plateau} plateau, ${niveau} : ${Math.round(t[6])} ms en général, ${Math.round(t[11])} ms au pire`);
+    assert.ok(t[11] < 2500);
+  }
+});
+
+test('dernières tuiles empilées : « Mélanger et continuer » marche quand même', async () => {
+  const partie = await position([[12, 6, 3, 'c1'], [13, 7, 4, 'c1'], [2, 14, 0, 'c5', true], [24, 14, 0, 'c5', true]]);
+  const page = await ouvrir({ partie });
+  await page.waitForSelector('#d-blocage[open]'); await page.waitForTimeout(600);
+  await page.tap('#d-blocage [data-action="melanger"]'); await page.waitForTimeout(400);
+  assert.match(await texte(page, '#message'), /remis 2 tuiles/);
+  assert.equal(await reste(page), 4);
+  await page.tap('#b-indice');
+  assert.equal((await montrees(page)).length, 2);
+});
+
+test('revenir en arrière, puis reprise après fermeture', async () => {
+  const page = await ouvrir();
+  const debut = await etat(page);
+  for (let k = 0; k < 3; k++) { await page.tap('#b-indice'); for (const i of await montrees(page)) await toucher(page, i); }
+  await page.tap('#b-menu'); await page.waitForTimeout(600);
+  await page.tap('#b-melanger'); await page.waitForTimeout(400);
+  const avant = await etat(page);
+  assert.notDeepEqual(avant.faces, debut.faces);
+  await page.reload(); await page.waitForTimeout(700);
+  assert.match(await texte(page, '#texte-reprise'), /il reste 66 tuiles/);
+  await page.tap('#accueil-reprise [data-action="fermer"]');
+  assert.deepEqual((await etat(page)).faces, avant.faces);
+  for (let k = 0; k < 4; k++) await page.tap('#b-annuler');
+  const retour = await etat(page);
+  assert.deepEqual(retour.faces, debut.faces);
+  assert.ok(retour.presentes.every(Boolean));
+});
+
+test('le premier appui demande le plein écran sur tablette, jamais sur ordinateur', async () => {
+  const page = await ouvrir(), pc = await ouvrir({ options: { viewport: { width: 1280, height: 720 }, hasTouch: false }, plateau: null });
+  assert.equal(await page.evaluate(() => window.pleinEcranDemande), true);
+  await pc.click('#accueil-debut ' + bouton('petit', 'facile'));
+  assert.equal(await pc.evaluate(() => window.pleinEcranDemande), undefined);
+  await pc.waitForTimeout(1300);
+  await pc.keyboard.press('ArrowRight'); await pc.keyboard.press('Enter');
+  assert.equal(await pc.locator('.t.choisie').count(), 1);
+  await pc.keyboard.press('i');
+  assert.equal(await pc.locator('.t.indice').count() , 2);
+});
+
+test('lisible partout : tailles, consignes entières, fenêtres sans défilement', async () => {
+  const cas = [
+    ['couchée, plein écran', 1333, 800, 11.4], ['couchée, barres de Chrome', 1333, 630, 9.5],
+    ['debout, plein écran', 800, 1333, 8], ['debout, barres de Chrome', 800, 1160, 8],
+    ['couchée, zoom 125 %', 1066, 640, 0], ['couchée, zoom 150 %', 889, 533, 0], ['petite A7 Lite', 1005, 600, 0]
+  ];
+  const messages = ['Touchez deux tuiles claires identiques.', 'Touchez maintenant la même tuile.', 'Elles ne vont pas ensemble. Cherchez une autre saison.', 'Touchez maintenant une autre fleur.',
+    'Tuile bloquée : les rouges la serrent des deux côtés.', 'Tuile bloquée : les rouges sont posées dessus.', 'Touchez la tuile entourée en vert.', 'Bien vu ! Cherchez une autre paire.'];
+  const seuls = ['Touchez les deux vertes : les saisons vont ensemble.', 'Cette tuile n’a pas de pareille pour le moment. Voici une autre paire.', 'Les tuiles sont revenues comme avant le mélange.', 'J’ai remis 4 tuiles, puis tout mélangé. Continuez.', 'Couchez la tablette : les tuiles seront plus grandes.'];
+  await Promise.all(cas.map(async ([nom, width, height, mini]) => { for (const plateau of ['petit', 'grand']) {
+    const page = await ouvrir({ options: tablette(width, height), plateau });
+    const m = await page.evaluate(([avec, sans]) => {
+      const boites = (s) => [...document.querySelectorAll(s)].map((e) => e.getBoundingClientRect());
+      const t = document.querySelector('#table').getBoundingClientRect(), b = boites('.panneau .bouton');
+      const debords = [], c = document.querySelector('.consigne'), msg = document.querySelector('#message'), loupe = document.querySelector('#loupe');
+      const essai = (texte, image) => {
+        msg.textContent = texte; loupe.innerHTML = image ? globalThis.Tuiles.image('f1') : '';
+        const z = c.getBoundingClientRect(), q = msg.getBoundingClientRect(), l = loupe.getBoundingClientRect();
+        if (q.bottom > z.bottom + 1 || Math.min(q.top, image ? l.top : q.top) < z.top - 1 || q.right > innerWidth || msg.scrollWidth > msg.clientWidth) debords.push(texte);
+      };
+      avec.forEach((x) => essai(x, true)); sans.forEach((x) => essai(x, false));
+      return {
+        debords, tuile: boites('.t')[0].width * 80 / 90,
+        dedans: boites('.t').every((q) => q.left >= t.left && q.right <= t.right && q.top >= t.top && q.bottom <= t.bottom),
+        boutons: b.every((q) => q.left >= 0 && q.right <= innerWidth && q.top >= 0 && q.bottom <= innerHeight && q.height >= 48),
+        ecart: Math.min(...b.flatMap((p, i) => b.slice(i + 1).map((q) => Math.max(q.top - p.bottom, p.top - q.bottom, q.left - p.right, p.left - q.right)))),
+        police: Math.min(...['#message', '#compte', '#b-indice', '#b-menu'].map((s) => parseFloat(getComputedStyle(document.querySelector(s)).fontSize)))
+      };
+    }, [messages, seuls]);
+    const ou = `${nom}, ${plateau} plateau`;
+    assert.deepEqual(m.debords, [], `${ou} : consigne qui déborde`);
+    assert.ok(m.dedans, `${ou} : tuiles hors de la table`);
+    assert.ok(m.boutons, `${ou} : boutons`);
+    assert.ok(m.ecart >= 8, `${ou} : boutons trop proches (${m.ecart})`);
+    assert.ok(m.police >= 19, `${ou} : texte de ${m.police}px`);
+    assert.ok(m.tuile * MM >= mini, `${ou} : tuiles de ${(m.tuile * MM).toFixed(1)} mm`);
+    if (mini) console.log(`${ou} : tuiles de ${(m.tuile * MM).toFixed(1)} × ${(m.tuile * 1.25 * MM).toFixed(1)} mm`);
+    if (plateau === 'petit') for (const d of ['d-accueil', 'd-nouvelle', 'd-blocage', 'd-victoire', 'd-menu', 'd-regles', 'd-recommencer']) {
+      const f = await page.evaluate((id) => {
+        document.querySelectorAll('dialog[open]').forEach((x) => x.close());
+        const e = document.getElementById(id);
+        if (id === 'd-nouvelle') document.getElementById('texte-nouvelle').hidden = document.getElementById('garder').hidden = false;
+        e.showModal();
+        return [e.scrollHeight - e.clientHeight, e.scrollWidth - e.clientWidth];
+      }, d);
+      assert.ok(f[0] <= 1 && f[1] <= 1, `${nom} : ${d} défile de ${f}`);
+    }
+    await page.context().close();
+  } }));
+});
+
+test('mémoire du navigateur bloquée : le jeu marche et prévient', async () => {
+  const page = await ouvrir({ preparer: () => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('refusé', 'SecurityError'); } }) });
+  await page.tap('#b-indice');
+  for (const i of await montrees(page)) await toucher(page, i);
+  assert.match(await texte(page, '#compte'), /70/);
+  await page.tap('#b-menu');
+  assert.ok(await page.locator('#sans-memoire').isVisible());
+  assert.deepEqual(page.erreurs, []);
+});
+
+test('installation : Chrome la propose, puis le jeu s’ouvre sans connexion et garde la partie', async () => {
+  const types = { html: 'text/html; charset=utf-8', js: 'text/javascript', webmanifest: 'application/manifest+json', png: 'image/png' };
+  const serveur = createServer((q, r) => {
+    const f = q.url === '/' ? 'index.html' : q.url.slice(1);
+    try { const d = readFileSync(new URL('../' + f, import.meta.url)); r.setHeader('content-type', types[f.split('.').pop()]); r.end(d); }
+    catch { r.statusCode = 404; r.end(); }
+  });
+  await new Promise((ok) => serveur.listen(0, 'localhost', ok));
+  const contexte = await nav.newContext(tablette()), page = await contexte.newPage(), erreurs = [];
+  page.on('pageerror', (e) => erreurs.push(e.message));
+  try {
+    await page.goto(`http://localhost:${serveur.address().port}/`);
+    await page.evaluate(() => navigator.serviceWorker.ready); await page.waitForTimeout(800);
+    const cdp = await contexte.newCDPSession(page);
+    const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors');
+    assert.deepEqual(installabilityErrors.filter((e) => e.errorId !== 'in-incognito'), []);
+    await page.tap('#accueil-debut ' + bouton('petit', 'facile')); await page.waitForTimeout(1300);
+    await page.tap('#b-indice');
+    for (const i of await montrees(page)) await toucher(page, i);
+    serveur.close(); serveur.closeAllConnections();
+    await contexte.setOffline(true);
+    await page.reload(); await page.waitForTimeout(700);
+    assert.match(await texte(page, '#texte-reprise'), /il reste 70 tuiles/);
+    assert.deepEqual(erreurs, []);
+  } finally { serveur.close(); await contexte.close(); }
+});

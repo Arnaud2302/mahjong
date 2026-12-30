@@ -1,0 +1,25 @@
+# Mahjong solitaire
+
+Mahjong solitaire en français, pensé pour une tablette et pour des joueurs âgés : grandes tuiles, gros boutons, consigne toujours affichée. Sans publicité, sans compte et sans connexion.
+
+**Jouer : https://arnaud2302.github.io/mahjong/**
+
+Pour l'installer sur une tablette Android : ouvrir l'adresse dans Chrome, puis menu ⋮ et « Ajouter à l'écran d'accueil » ou « Installer l'application ».
+
+## Le jeu
+
+- Deux plateaux (72 grandes tuiles, ou la « Tortue » classique de 144 tuiles) et trois niveaux chacun.
+- Toutes les donnes ont une solution. Pour régler le niveau, le jeu joue chaque donne 40 fois au hasard et ne garde que celles qui se gagnent souvent (facile), une fois sur deux (moyen) ou rarement (difficile).
+- Aide et retour en arrière sans limite ; mélange proposé quand il ne reste plus de paire.
+- Partie enregistrée dans le navigateur seulement. Rien n'est envoyé sur Internet.
+
+## Les fichiers
+
+`index.html` contient tout le jeu, sans dépendance. `manifest.webmanifest`, `sw.js` et les icônes servent à l'installation et au jeu sans connexion.
+
+Tests (Node ; le second demande aussi Playwright et Chrome) :
+
+    node --test tests/moteur.test.mjs
+    node --test tests/navigateur.test.mjs
+
+Les tuiles ont été dessinées pour ce jeu. Seuls les caractères chinois viennent de la police [Noto Sans CJK](https://github.com/notofonts/noto-cjk) (licence SIL Open Font License 1.1).
