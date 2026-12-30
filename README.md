@@ -11,6 +11,8 @@ Pour l'installer sur une tablette Android : ouvrir l'adresse dans Chrome, puis m
 - Deux plateaux (72 grandes tuiles, ou la « Tortue » classique de 144 tuiles) et trois niveaux chacun.
 - Toutes les donnes ont une solution. Pour régler le niveau, le jeu joue chaque donne 40 fois au hasard et ne garde que celles qui se gagnent souvent (facile), une fois sur deux (moyen) ou rarement (difficile).
 - Séries : retirer à la suite des paires de la même famille (bambous, cercles, vents…) multiplie les points. Record gardé pour chaque niveau.
+- Rapidité : à la victoire, un bonus de 20 % des points au plus, qui baisse avec le temps. Les séries restent le principal moyen de marquer.
+- Limite de 10 minutes, en option dans le menu.
 - Tableau des cinq meilleurs scores de chaque plateau, avec le nom du joueur, gardé sur l'appareil.
 - Aide et retour en arrière sans limite ; mélange proposé quand il ne reste plus de paire.
 - Partie enregistrée dans le navigateur seulement. Rien n'est envoyé sur Internet.

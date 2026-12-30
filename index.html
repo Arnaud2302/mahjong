@@ -101,7 +101,7 @@ svg.image { width: 100%; height: 100%; display: block; overflow: visible; pointe
 #message { font-size: 26px; line-height: 1.25; font-weight: 600; }
 .score { text-align: center; font-size: 21px; line-height: 1.3; color: var(--toile); }
 #points { color: #fff; white-space: nowrap; } #points b { font-size: 34px; line-height: 1.2; }
-#temps { color: #fff; font-variant-numeric: tabular-nums; }
+#temps { color: #fff; font-variant-numeric: tabular-nums; } #temps.bientot { color: var(--safran); font-weight: 700; }
 #serie { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 12px 8px; border-radius: 14px; background: #0a2a21; }
 #serie.vide { visibility: hidden; }
 #serie-image { flex: none; width: 60px; height: 73px; }
@@ -162,7 +162,9 @@ dialog :focus-visible { outline-color: #f08a00; }
 .tableaux span { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tableaux small { display: block; font-size: 19px; font-weight: 500; }
 .tableaux b { font-variant-numeric: tabular-nums; }
-#points-victoire { font-size: 40px; font-weight: 700; line-height: 1.2; margin-bottom: 8px; }
+#d-victoire { width: min(700px, calc(100vw - 40px)); }
+.total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; margin-bottom: 8px; }
+#points-victoire { font-size: 40px; font-weight: 700; line-height: 1.2; }
 
 /* ---------- Tablette debout : le panneau passe en bas ---------- */
 @media (max-aspect-ratio: 1/1) {
@@ -191,7 +193,7 @@ dialog :focus-visible { outline-color: #f08a00; }
   .commandes .bouton { min-height: 56px; padding: 6px 10px; gap: 8px; } .bouton svg { width: 28px; height: 28px; } #b-menu { min-height: 48px; }
   #message { font-size: 19px; line-height: 1.2; } .score { line-height: 1.2; } #points b { font-size: 24px; } #serie { padding: 4px 6px; gap: 10px; } #serie-image { width: 36px; height: 44px; } #serie b { font-size: 26px; } #serie span { font-size: 19px; }
   dialog { padding: 18px 26px 24px; font-size: 21px; } dialog h2 { font-size: 28px; } dialog .bouton { min-height: 60px; } .choix { gap: 14px; margin-top: 14px; } .option { min-height: 60px; }
-  .deux .choix { gap: 12px; } .deux .bouton { min-height: 58px; } #nom { min-height: 54px; font-size: 25px; margin-bottom: 8px; } #form-nom label { font-size: 20px; margin-bottom: 4px; } #points-victoire { font-size: 32px; margin-bottom: 4px; } .tableaux li { padding: 3px 8px; }
+  .deux .choix { gap: 12px; } .deux .bouton { min-height: 58px; } #nom { min-height: 54px; font-size: 25px; margin-bottom: 8px; } #form-nom label { font-size: 20px; margin-bottom: 4px; } #points-victoire { font-size: 32px; } .total { margin-bottom: 4px; } .tableaux li { padding: 3px 8px; }
   .niveaux { gap: 20px; margin-top: 8px; } .niveaux > div { gap: 11px; } .niveaux h3 { font-size: 21px; } dialog h2 { margin-bottom: 6px; } .niveaux small, dialog .bouton small { font-size: 17px; } .regles { gap: 10px 28px; } .exemple { margin-bottom: 4px; } .regles .image, .familles .image { width: 57px; height: 70px; } .familles { grid-template-columns: repeat(7, 1fr); gap: 6px; font-size: 19px; }
 }
 @media (max-width: 620px) {
@@ -263,16 +265,21 @@ dialog :focus-visible { outline-color: #f08a00; }
 
 <dialog id="d-victoire" aria-labelledby="t-victoire">
   <h2 id="t-victoire">Bravo, vous avez gagné !</h2>
-  <p id="points-victoire"></p>
+  <div class="total"><p id="points-victoire"></p><p id="bonus-victoire"></p></div>
   <form id="form-nom">
     <label for="nom">Votre nom pour le tableau des scores</label>
     <input id="nom" type="text" maxlength="16" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
   </form>
   <p id="texte-victoire"></p>
-  <div class="choix cote">
+  <div class="choix cote" id="suite-victoire">
     <button class="bouton principal" data-action="rejouer" autofocus>Jouer encore</button>
     <button class="bouton" data-action="scores">Voir les scores</button>
     <button class="bouton" data-action="choisir">Changer de niveau</button>
+  </div>
+  <div class="choix cote" id="suite-limite">
+    <button class="bouton principal" data-action="choisir" autofocus>Nouvelle partie</button>
+    <button class="bouton" data-action="scores">Voir les scores</button>
+    <button class="bouton" data-action="finir">Finir cette partie</button>
   </div>
 </dialog>
 
@@ -299,7 +306,7 @@ dialog :focus-visible { outline-color: #f08a00; }
 <dialog id="d-familles" aria-labelledby="t-familles">
   <h2 id="t-familles">Les sept familles</h2>
   <div class="familles" id="familles"></div>
-  <p class="note">Une paire rapporte ces points, multipliés par le nombre de tuiles restantes, puis par la série.</p>
+  <p class="note">Une paire rapporte ces points, multipliés par le nombre de tuiles restantes, puis par la série. À la victoire, la rapidité ajoute jusqu’à 20 % de points.</p>
   <div class="choix"><button class="bouton principal" data-action="fermer">Retour au jeu</button></div>
 </dialog>
 
@@ -317,6 +324,7 @@ dialog :focus-visible { outline-color: #f08a00; }
       <button class="option" role="switch" data-reglage="voile">Griser les tuiles bloquées<b></b></button>
       <button class="option" role="switch" data-reglage="reperes">Grands chiffres sur les tuiles<b></b></button>
       <button class="option" role="switch" data-reglage="chrono">Afficher le temps<b></b></button>
+      <button class="option" role="switch" data-reglage="limite">Limiter à 10 minutes<b></b></button>
       <p class="note" id="texte-stats"></p>
       <p class="note" id="sans-memoire" hidden>La partie ne peut pas être gardée en mémoire ici : elle sera perdue à la fermeture.</p>
     </div>
@@ -396,6 +404,18 @@ dialog :focus-visible { outline-color: #f08a00; }
     return { cat, serie, points: POINTS[cat] * restantes * serie };
   }
   const score = (historique) => historique.reduce((n, c) => n + (c.points || 0), 0);
+
+  /* ---------- Bonus de rapidité ----------
+     Ajouté à la victoire : 20 % des points au plus, en baisse régulière jusqu'à zéro à 25 secondes
+     par paire (30 minutes pour 144 tuiles, 15 minutes pour 72). Aucun point n'est jamais retiré.
+     Proportionnel aux points gagnés, il grandit avec les séries au lieu de leur faire concurrence :
+     sur 720 donnes simulées, elles font au moins 86 % des écarts de score, et passer six secondes
+     de plus par paire à chercher la bonne famille rapporte encore au moins 30 % de points. */
+  const TAUX_MAXI = 20, MS_PAR_PAIRE = 25000;
+  function rapidite(points, ms, N) {
+    const taux = Math.max(0, Math.round(TAUX_MAXI * (1 - ms / (MS_PAR_PAIRE * N / 2))));
+    return { taux, points: Math.round(points * taux / 100) };
+  }
 
   /* ---------- Niveaux ----------
      Part des parties gagnées, sans mélange, quand on retire les paires au hasard.
@@ -601,7 +621,7 @@ dialog :focus-visible { outline-color: #f08a00; }
 
   racine.Mahjong = {
     NIVEAUX: Object.keys(NIVEAUX), famille, vontEnsemble, hasard,
-    POINTS, serieEnCours, valeurDuCoup, score,
+    POINTS, serieEnCours, valeurDuCoup, score, rapidite,
     petit: creerJeu(placer(PETIT), creerPaquetPour(72)),
     grand: creerJeu(placer(TORTUE), creerPaquetPour(144))
   };
@@ -779,7 +799,7 @@ dialog :focus-visible { outline-color: #f08a00; }
       catch { this.ok = false; }
     }
   };
-  const reglages = { voile: false, reperes: true, chrono: false, ...memoire.lire('reglages', {}) };
+  const reglages = { voile: false, reperes: true, chrono: false, limite: false, ...memoire.lire('reglages', {}) };
   const stats = { gagnees: 0, records: {}, ...memoire.lire('stats', {}) };
 
   /* ---------- Choix de la partie : un seul appui donne le plateau et le niveau ---------- */
@@ -807,6 +827,7 @@ dialog :focus-visible { outline-color: #f08a00; }
     .map(([c, points]) => ({ nom: NOM_PAR_DEFAUT, points, niveau: c.split('-')[1] })));
   const scores = memoire.lire('scores', null) || { grand: anciens('grand'), petit: anciens('petit') };
   let monScore = null;   // ligne de la partie qui vient d'être gagnée, si elle est au tableau
+  let avant = null;      // tableau et record d'avant cette partie, pour pouvoir la reprendre après la limite
   function inscrire(points) {
     const l = scores[p.plateau], ligne = { nom: NOM_PAR_DEFAUT, points, niveau: p.niveau, date: Date.now() };
     l.push(ligne);
@@ -883,13 +904,24 @@ dialog :focus-visible { outline-color: #f08a00; }
     const d = (n) => String(n).padStart(2, '0');
     return h ? `${h}:${d(m)}:${d(s % 60)}` : `${m}:${d(s % 60)}`;
   }
-  function afficherCompte() {
-    const n = restantes();
-    $('compte').textContent = n ? `Il reste ${n} tuiles` : 'Table vide';
-    $('temps').hidden = !reglages.chrono;
-    $('temps').textContent = `Temps : ${lisible(tempsEcoule())}`;
+  /* Limite de 10 minutes, facultative : le temps restant s'affiche alors toujours. */
+  const LIMITE = 600000;
+  const limitee = () => reglages.limite && !p.sansLimite;
+  let prevenue = false;  // « Plus qu'une minute » n'est dit qu'une fois
+  function surveillerLimite() {
+    if (!limitee() || depuis === null || occupe) return;
+    const reste = LIMITE - tempsEcoule();
+    if (reste <= 0) return terminer(false);
+    if (reste <= 60000 && !prevenue) { prevenue = true; dire('Plus qu’une minute !'); }
   }
-  setInterval(() => { if (reglages.chrono) afficherCompte(); }, 500);
+  function afficherCompte() {
+    const n = restantes(), reste = Math.max(0, LIMITE - tempsEcoule());
+    $('compte').textContent = n ? `Il reste ${n} tuiles` : 'Table vide';
+    $('temps').hidden = !reglages.chrono && !limitee();
+    $('temps').textContent = limitee() ? `Fin dans ${lisible(Math.ceil(reste / 1000) * 1000)}` : `Temps : ${lisible(tempsEcoule())}`;
+    $('temps').classList.toggle('bientot', limitee() && reste <= 60000);
+  }
+  setInterval(() => { surveillerLimite(); if (reglages.chrono || limitee()) afficherCompte(); }, 500);
   addEventListener('pagehide', sauver);
 
   /* ---------- Écran allumé pendant le jeu, dix minutes au plus sans toucher ---------- */
@@ -965,7 +997,7 @@ dialog :focus-visible { outline-color: #f08a00; }
       }
     }
     if (!plateau.querySelector('.t[tabindex="0"]:not(.otee)')) deplacerArret(M.libres(p.presentes)[0]);
-    const serie = Mahjong.serieEnCours(p.historique), n = Mahjong.score(p.historique);
+    const serie = Mahjong.serieEnCours(p.historique), n = Mahjong.score(p.historique) + (p.bonus || 0);
     $('points').innerHTML = `<b>${nombre(n)}</b> point${n > 1 ? 's' : ''}`;
     const possibles = M.nombrePaires(p.faces, p.presentes);
     $('possibles').textContent = p.finie ? '' : possibles > 1 ? `${possibles} paires possibles` : `${possibles} paire possible`;
@@ -994,8 +1026,9 @@ dialog :focus-visible { outline-color: #f08a00; }
   function changerReglage(nom) {
     reglages[nom] = !reglages[nom];
     memoire.ecrire('reglages', reglages);
+    if (nom === 'limite') p.sansLimite = reglages.limite && tempsEcoule() >= LIMITE;   // déjà plus de 10 minutes : à la prochaine partie
     appliquerReglages(); afficherCompte();
-    if (choisie === null && !indice) dire(consigneDeBase());
+    if (choisie === null && !indice && !p.finie) dire(p.sansLimite && nom === 'limite' ? 'Limite dès la prochaine partie.' : consigneDeBase());
   }
   function secouer(i) {
     tuiles[i].classList.remove('non');
@@ -1006,6 +1039,7 @@ dialog :focus-visible { outline-color: #f08a00; }
 
   /* ---------- Coups ---------- */
   function toucher(i) {
+    if (p.finie && restantes()) return ouvrir('d-victoire');   // arrêtée par la limite de temps
     if (occupe || p.finie || !p.presentes[i]) return;
     p.commencee = true;
     reglerChrono();
@@ -1034,7 +1068,7 @@ dialog :focus-visible { outline-color: #f08a00; }
     p.historique.push({ a, b, ...coup });
     choisie = indice = null;
     reunir(a, b, coup.serie);
-    if (!restantes()) return gagner();
+    if (!restantes()) return terminer(true);
     dire(coup.serie > 1 ? `Bien vu ! Série de ${FAMILLES[coup.cat][0].toLowerCase()} ×${coup.serie}.` : 'Bien vu !');
     afficher(); sauver();
     if (bloquee()) setTimeout(() => { if (bloquee()) ouvrir('d-blocage'); }, 900);
@@ -1113,7 +1147,7 @@ dialog :focus-visible { outline-color: #f08a00; }
   }
   function commencer(partie, animer) {
     p = partie; M = Mahjong[p.plateau];
-    choisie = indice = depuis = monScore = null; gene = [];
+    choisie = indice = depuis = monScore = null; gene = []; prevenue = false;
     plateau.classList.remove('gagne');
     construire(); afficher(); sauver();
     dire(consigneDeBase());
@@ -1122,24 +1156,35 @@ dialog :focus-visible { outline-color: #f08a00; }
       setTimeout(() => plateau.classList.remove('donne'), 1200);
     }
   }
-  function gagner() {
+  /* Fin de partie : table vidée, ou limite de temps atteinte. Le bonus de rapidité récompense la victoire. */
+  function terminer(gagnee) {
     p.temps = tempsEcoule(); depuis = null; p.finie = true;
-    stats.gagnees++;
-    const cle = `${p.plateau}-${p.niveau}`, total = Mahjong.score(p.historique), record = stats.records[cle] || 0;
+    choisie = indice = null; gene = [];
+    const cle = `${p.plateau}-${p.niveau}`, record = stats.records[cle] || 0, points = Mahjong.score(p.historique);
+    const bonus = gagnee ? Mahjong.rapidite(points, p.temps, M.N) : { taux: 0, points: 0 }, total = points + bonus.points;
+    p.bonus = bonus.points;
+    if (gagnee) stats.gagnees++;
+    avant = { liste: scores[p.plateau].slice(), cle, record };
     stats.records[cle] = Math.max(total, record);
-    inscrire(total);
-    $('form-nom').hidden = !monScore;
-    $('nom').value = NOM_PAR_DEFAUT;
+    monScore = null;
+    if (total) inscrire(total);
     memoire.ecrire('stats', stats);
     afficher(); sauver();
-    dire('Bravo !');
-    plateau.classList.add('gagne');
-    $('points-victoire').textContent = `${nombre(total)} points`;
-    $('texte-victoire').textContent = `Votre plus longue série : ×${Math.max(...p.historique.map((c) => c.serie || 1))}. ` +
+    dire(gagnee ? 'Bravo !' : 'Le temps est écoulé.');
+    plateau.classList.toggle('gagne', gagnee);
+    $('form-nom').hidden = !monScore;
+    $('nom').value = NOM_PAR_DEFAUT;
+    $('t-victoire').textContent = gagnee ? 'Bravo, vous avez gagné !' : 'Les 10 minutes sont passées';
+    $('suite-victoire').hidden = !gagnee; $('suite-limite').hidden = gagnee;
+    $('points-victoire').textContent = `${nombre(total)} point${total > 1 ? 's' : ''}`;
+    $('bonus-victoire').textContent = bonus.points ? `dont ${nombre(bonus.points)} de rapidité` : '';
+    $('texte-victoire').textContent = (gagnee ? '' : `Il restait ${restantes()} tuiles. `) +
+      (p.historique.length ? `Votre plus longue série : ×${Math.max(...p.historique.map((c) => c.serie || 1))}. ` : '') +
       (!record ? '' : total > record ? `Nouveau record au niveau ${p.niveau} ! ` : `Votre record au niveau ${p.niveau} : ${nombre(record)} points. `) +
-      (stats.gagnees === 1 ? 'C’est votre première partie gagnée.' : `C’est votre ${stats.gagnees}e partie gagnée.`) +
-      (reglages.chrono ? ` Temps : ${lisible(p.temps)}.` : '');
-    setTimeout(() => { if (p.finie) ouvrir('d-victoire'); }, 2400);
+      (!gagnee ? '' : stats.gagnees === 1 ? 'C’est votre première partie gagnée.' : `C’est votre ${stats.gagnees}e partie gagnée.`) +
+      (gagnee && (reglages.chrono || limitee()) ? ` Temps : ${lisible(p.temps)}.` : '');
+    const finie = p;
+    setTimeout(() => { if (p === finie && p.finie) ouvrir('d-victoire'); }, gagnee ? 2400 : 900);
   }
 
   /* ---------- Appui tolérant ----------
@@ -1225,7 +1270,15 @@ dialog :focus-visible { outline-color: #f08a00; }
     // Tout défaire, plutôt que recalculer la donne : elle reste la même après une mise à jour du jeu.
     redepart() {
       while (p.historique.length) defaire();
-      commencer({ ...p, temps: 0, commencee: false }, true);
+      commencer({ ...p, temps: 0, commencee: false, finie: false, bonus: 0, sansLimite: false }, true);
+    },
+    // Après la limite : la partie reprend sans limite, et ne comptera qu'une fois au tableau.
+    finir() {
+      scores[p.plateau] = avant.liste; stats.records[avant.cle] = avant.record;
+      memoire.ecrire('scores', scores); memoire.ecrire('stats', stats);
+      monScore = null; p.finie = false; p.sansLimite = true;
+      dire(consigneDeBase()); reglerChrono(); afficher(); sauver();
+      actions.fermer();
     },
     recommencer: () => ouvrir('d-recommencer'),
     regles: () => ouvrir('d-regles'),

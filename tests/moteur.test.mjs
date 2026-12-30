@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 (0, eval)(html.match(/<script id="moteur">([\s\S]*?)<\/script>/)[1]);
-const { petit, grand, vontEnsemble, hasard, famille, NIVEAUX, POINTS, valeurDuCoup, serieEnCours, score } = globalThis.Mahjong;
+const { petit, grand, vontEnsemble, hasard, famille, NIVEAUX, POINTS, valeurDuCoup, serieEnCours, score, rapidite } = globalThis.Mahjong;
 const PLATEAUX = { petit, grand };
 
 const plein = (M) => new Array(M.N).fill(true);
@@ -116,6 +116,23 @@ test('paquets : vrai jeu de 144 tuiles ; en facile, moitié moins de dessins', (
 test('associations : identiques, ou deux fleurs, ou deux saisons', () => {
   assert.ok(vontEnsemble('c5', 'c5') && vontEnsemble('f1', 'f3') && vontEnsemble('s2', 's4'));
   assert.ok(!vontEnsemble('c5', 'c6') && !vontEnsemble('c5', 'b5') && !vontEnsemble('v1', 'v2') && !vontEnsemble('f1', 's1'));
+});
+
+test('bonus de rapidité : 20 % au plus, en baisse régulière, jamais négatif', () => {
+  const min = 60000;
+  assert.deepEqual(rapidite(50000, 0, 144), { taux: 20, points: 10000 });
+  assert.deepEqual(rapidite(50000, 9 * min, 144), { taux: 14, points: 7000 });
+  assert.deepEqual(rapidite(50000, 15 * min, 144), { taux: 10, points: 5000 });
+  assert.deepEqual(rapidite(10000, 7.5 * min, 72), { taux: 10, points: 1000 });   // moitié moins de tuiles, moitié moins de temps
+  for (const N of [72, 144]) {
+    let avant = 20;
+    for (let t = 0; t <= 200; t++) {
+      const { taux, points } = rapidite(40000, t * min / 2, N);
+      assert.ok(taux <= avant && taux >= 0 && points === 400 * taux);
+      avant = taux;
+    }
+    assert.equal(avant, 0);
+  }
 });
 
 test('séries et points : famille × tuiles restantes × longueur de la série', () => {
