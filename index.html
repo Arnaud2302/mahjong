@@ -13,6 +13,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231f6b55'/%3E%3Crect x='19' y='13' width='32' height='42' rx='5' fill='%23d17c36'/%3E%3Crect x='14' y='8' width='32' height='42' rx='5' fill='%23f6f0e1'/%3E%3Ccircle cx='30' cy='29' r='10' fill='%23c02d28'/%3E%3Ccircle cx='30' cy='29' r='4' fill='%23f6f0e1'/%3E%3C/svg%3E">
 <style>
 :root {
+  color-scheme: only light;   /* le navigateur ne doit pas assombrir les tuiles */
   --jade: #1f6b55; --jade-nuit: #0f3a2e; --toile: #e3f1e8; --toile-ombre: #93bba8;
   --os: #fbf3e3; --os-ombre: #e2cfae; --bambou: #d17c36;
   --encre: #10271f; --safran: #ffc42e;
@@ -123,6 +124,7 @@ dialog {
 dialog::backdrop { background: #06201ab3; }
 #d-victoire::backdrop { background: #06201a33; }
 dialog h2 { font-size: 34px; font-weight: 700; line-height: 1.15; margin-bottom: 14px; }
+dialog p { text-wrap: pretty; }
 dialog h3 { font-size: 24px; font-weight: 700; margin-bottom: 6px; }
 .choix { display: grid; gap: 18px; margin-top: 24px; }
 dialog .bouton { min-height: 76px; background: #fff; box-shadow: 0 0 0 2px var(--jade), 0 6px 0 var(--jade); color: var(--jade-nuit); }
@@ -218,10 +220,10 @@ dialog :focus-visible { outline-color: #f08a00; }
 }
 /* Téléphone couché */
 @media (max-height: 430px) and (min-aspect-ratio: 1/1) {
-  body { grid-template-columns: minmax(0, 1fr) 250px; padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); font-size: 18px; }
-  .panneau { display: grid; grid-template: "score score" auto "serie serie" auto "consigne consigne" minmax(0, 1fr) "indice annuler" auto "nouvelle menu" auto / 1fr 1fr; gap: 9px; padding: 5px 10px 10px; }
-  .score { grid-area: score; font-size: 17px; line-height: 1.15; } #temps:not([hidden]) ~ #possibles { display: none; }
-  #serie { grid-area: serie; } .consigne { grid-area: consigne; min-height: 0; } #message { font-size: 18px; line-height: 1.15; }
+  body { grid-template-columns: minmax(0, 1fr) 336px; padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); font-size: 18px; }
+  .panneau { display: grid; grid-template: "score serie" auto "consigne consigne" minmax(0, 1fr) "indice annuler" auto "nouvelle menu" auto / 1fr 1fr; gap: 8px; padding: 5px 10px 8px; }
+  .score { grid-area: score; align-self: center; font-size: 17px; line-height: 1.15; white-space: nowrap; } #temps:not([hidden]) ~ #possibles { display: none; }
+  #serie { grid-area: serie; align-self: center; gap: 6px; padding: 5px; } #serie-image { width: 33px; height: 40px; } #serie b { font-size: 25px; } #serie span { font-size: 17px; } .consigne { grid-area: consigne; min-height: 0; } #message { font-size: 18px; line-height: 1.15; }
   .commandes { display: contents; } .commandes .bouton, #b-menu { grid-area: auto; min-height: 50px; padding: 4px; font-size: 18px; } .commandes svg { display: none; }
 }
 /* Fenêtres sur téléphone, debout ou couché */
@@ -248,6 +250,11 @@ dialog :focus-visible { outline-color: #f08a00; }
   .tableaux { grid-template-columns: 1fr 1fr; gap: 24px; } .tableaux + .choix .bouton { min-height: 46px; }
   .total { margin-bottom: 0; } #points-victoire { font-size: 27px; } #form-nom { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; margin-bottom: 6px; } #form-nom label, #nom { margin-bottom: 0; } #nom { min-height: 48px; }
   #d-victoire .choix { grid-template-columns: repeat(3, 1fr); } #d-victoire .principal { grid-column: auto; }
+}
+/* Téléphone couché dans Safari : 326 points de haut, 280 avec deux onglets */
+@media (max-height: 345px) and (min-aspect-ratio: 1/1) {
+  dialog { padding: 8px 16px 10px; max-height: calc(100dvh - 14px); } .choix, .tableaux + .choix { margin-top: 6px; }
+  #d-nouvelle .choix { margin-top: 14px; } .niveaux > div { gap: 8px; } .niveaux .bouton, .tableaux + .choix .bouton, #d-nouvelle .choix .bouton { min-height: 44px; } .tableaux li { padding: 0 6px; line-height: 1.02; }
 }
 @media (max-width: 380px) and (max-aspect-ratio: 1/1) {
   #serie span { display: none; } .commandes .bouton { font-size: 18px; }
@@ -319,7 +326,7 @@ dialog :focus-visible { outline-color: #f08a00; }
   <div class="total"><p id="points-victoire"></p><p id="bonus-victoire"></p></div>
   <form id="form-nom">
     <label for="nom">Votre nom pour le tableau des scores</label>
-    <input id="nom" type="text" maxlength="16" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
+    <input id="nom" type="text" maxlength="16" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
   </form>
   <p id="texte-victoire"></p>
   <div class="choix cote" id="suite-victoire">

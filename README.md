@@ -13,7 +13,7 @@ Pour l'installer sur une tablette Android : ouvrir l'adresse dans Chrome, puis m
 - Séries : retirer à la suite des paires de la même famille (bambous, cercles, vents…) multiplie les points. Record gardé pour chaque niveau.
 - Rapidité : à la victoire, un bonus de 20 % des points au plus, qui baisse avec le temps. Les séries restent le principal moyen de marquer.
 - Limite de 10 minutes, en option dans le menu.
-- Sur téléphone (pensé pour l'iPhone 16e) : deux plateaux en hauteur, à jouer debout. Sur iPhone, ouvrir l'adresse dans Safari, puis Partager et « Sur l'écran d'accueil ».
+- Sur téléphone (pensé pour l'iPhone 16e) : deux plateaux en hauteur, à jouer debout. Sur iPhone, ouvrir l'adresse dans Safari, toucher le bouton à gauche de l'adresse, puis Partager, « En voir plus » et « Sur l'écran d'accueil ».
 - Tableau des cinq meilleurs scores de chaque plateau, avec le nom du joueur, gardé sur l'appareil.
 - Aide et retour en arrière sans limite ; mélange proposé quand il ne reste plus de paire.
 - Partie enregistrée dans le navigateur seulement. Rien n'est envoyé sur Internet.

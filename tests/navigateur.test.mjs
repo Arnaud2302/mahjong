@@ -519,7 +519,8 @@ test('lisible partout : tailles, consignes entières, fenêtres sans défilement
     ['debout, plein écran', 800, 1333, 8], ['debout, barres de Chrome', 800, 1160, 8],
     ['couchée, zoom 125 %', 1066, 640, 0], ['couchée, zoom 150 %', 889, 533, 0], ['petite A7 Lite', 1005, 600, 0],
     ['iPhone 16e, installé', 390, 844, 8.2, [47, 34]], ['iPhone 16e, Safari', 390, 664, 6.4, [0, 0]],
-    ['iPhone 16e couché, installé', 844, 390, 0, [0, 21]], ['iPhone 16e couché, Safari', 750, 340, 0, [0, 0]]
+    ['iPhone 16e, Safari sous iOS 27', 390, 699, 7, [0, 0]], ['iPhone 16e couché, installé', 844, 390, 0, [0, 21]],
+    ['iPhone 16e couché, Safari', 844, 326, 0, [0, 20]]
   ];
   const messages = ['Touchez deux tuiles identiques.', 'Touchez maintenant la même tuile.', 'Touchez maintenant une autre saison.', 'Bien vu ! Série de caractères ×12.',
     'Pas la même. Cherchez plutôt celle-ci.', 'Pas la même. Cherchez une autre saison.', 'Bloquée : une autre est posée dessus.', 'Bloquée à gauche et à droite.',
@@ -604,6 +605,8 @@ test('lisible partout : tailles, consignes entières, fenêtres sans défilement
 test('téléphone : ses propres plateaux, sans plein écran, et la consigne suit le sens de l’appareil', async () => {
   const proposes = (page) => page.evaluate(() => [...new Set([...document.querySelectorAll('#d-accueil [data-plateau]')].map((b) => b.dataset.plateau))]);
   const tab = await ouvrir({ plateau: null }), page = await ouvrir({ plateau: null, options: telephone() });
+  // L'iPhone corrigerait « Eve-line » de lui-même.
+  assert.equal(await page.getAttribute('#nom', 'autocorrect'), 'off');
   assert.deepEqual(await proposes(tab), ['grand', 'petit']);
   assert.deepEqual(await proposes(page), ['telpetit', 'telgrand']);
   await page.tap('#accueil-debut ' + bouton('telpetit', 'moyen')); await page.waitForTimeout(1300);
